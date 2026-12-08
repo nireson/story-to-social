@@ -333,7 +333,8 @@ class LLM:
                         sc = score(data)
                     except Exception:
                         sc = None
-                    if sc is not None and (best_score is None or sc > best_score):
+                    # ties go to the later round: it answered more of the repair notes
+                    if sc is not None and (best_score is None or sc >= best_score):
                         best_data, best_score = data, sc
             last_err = "; ".join(errs[:12])
             if attempt == self.retries:
@@ -348,8 +349,16 @@ class LLM:
                     + "\nReturn the complete corrected JSON only, no commentary.",
                 },
             ]
-            log(f"  {task}: repair round {attempt + 1} of {self.retries} ({last_err[:160]})")
+            log(f"  {task}: repair round {attempt + 1} of {self.retries} ({_clip(last_err, 200)})")
         raise LLMError(
-            f"{task}: model output still invalid after {self.retries} repair rounds: {last_err[:400]}",
+            f"{task}: model output still invalid after {self.retries} repair rounds: {_clip(last_err, 400)}",
             data=best_data if best_data is not None else last_data,
         )
+
+
+def _clip(text: str, n: int) -> str:
+    """Shorten a list of problems for a log line at an item boundary, never mid-item ("u005 (")."""
+    if len(text) <= n:
+        return text
+    cut = max(text.rfind("; ", 0, n), text.rfind(", ", 0, n))
+    return (text[:cut] if cut > n // 3 else text[:n].rsplit(" ", 1)[0]) + " ..."

@@ -254,6 +254,27 @@ def mark_words(words: list[dict]) -> list[dict]:
     return out
 
 
+_MONTHS = re.compile(
+    r"\b(january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|"
+    r"wednesday|thursday|friday|saturday|sunday|yesterday|tomorrow|last year|next year)\b",
+    re.I,
+)
+_NEG = re.compile(r"\b(not|no|never|nobody|nothing|none|n't|won't|can't|didn't)\b|n't\b", re.I)
+
+
+def _content_count(clean: str, real: list[dict]) -> int:
+    """Content words, for 'is there enough here to judge?'. A short line can still be a fact the story
+    doesn't have: "We asked for it in October and they said no." / "We are not laying anyone off." A line of
+    five or more words with a date, a number, a name or a negation counts as at least three."""
+    n = len(content_stems(clean))
+    if n >= 3 or len(real) < 5:
+        return n
+    names = any(w["text"][:1].isupper() and k > 0 and norm_token(w["text"]) != "i" for k, w in enumerate(real))
+    if _MONTHS.search(clean) or numbers_in(clean, significant=True) or _NEG.search(clean) or names:
+        return 3
+    return n
+
+
 def build_units(words: list[dict], cfg: dict, reporter_labels: set[str] | None = None) -> list[dict]:
     maxw = int(cfg["analysis"]["max_unit_words"])
     pause = float(cfg["analysis"]["pause_split_s"])
@@ -308,13 +329,17 @@ def build_units(words: list[dict], cfg: dict, reporter_labels: set[str] | None =
             "text": text,
             "clean": clean,
             "n_words": len(real),
-            "n_content": len(content_stems(clean)),
+            "n_content": _content_count(clean, real),
             "question": clean.rstrip().endswith("?"),
             "numbers": numbers_in(clean, significant=True),
             "complete": ends_sentence(real[-1]["text"]) and not (g[-1].get("junk") and not g[-1].get("restart")),
             "flubbed": flubbed,
             "timing_uncertain": len(real) >= 3 and sum(1 for w in real if w.get("interpolated")) / len(real) > 0.3,
             "reporter": bool(reporter_labels and spk and str(spk).lower() in reporter_labels),
+            # cue-timed transcript and no pause found in the audio at this edge: the edit point is a guess
+            "edge_estimated": bool(
+                (g[0].get("est") and not g[0].get("snap_start")) or (g[-1].get("est") and not g[-1].get("snap_end"))
+            ),
         }
         units.append(u)
     return units

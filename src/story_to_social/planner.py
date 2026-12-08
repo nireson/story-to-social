@@ -23,6 +23,15 @@ from .units import hook_score
 from .util import S2SError, log
 
 ROLES = {"hook", "context", "evidence", "tension", "turn", "payoff", "button"}
+# labels small models invent instead of the allowed roles
+ROLE_SYNONYMS = {
+    **dict.fromkeys(["alternative", "contrast", "counterpoint", "conflict", "problem", "stakes"], "tension"),
+    **dict.fromkeys(["background", "setup", "intro", "introduction", "explainer", "scope"], "context"),
+    **dict.fromkeys(["fact", "facts", "proof", "data", "detail", "stat", "support", "example", "impact"], "evidence"),
+    **dict.fromkeys(["pivot", "twist", "reveal", "but"], "turn"),
+    **dict.fromkeys(["conclusion", "ending", "end", "close", "closer", "kicker", "outro", "resolution"], "payoff"),
+    **dict.fromkeys(["cta", "call_to_action", "outro_card", "tag"], "button"),
+}
 OVERLAYS = {"hook_text", "subject", "stat", "label", "context", "lower_third"}
 MODES = {"soundbite", "vo_sot", "vo"}
 
@@ -209,9 +218,8 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     continue
                 btype = b.get("type")
                 role = _str(b.get("role")).lower()
-                if role not in ROLES:  # cosmetic: note it for the repair round, keep the beat
-                    soft_pre.append(f"{bw}: role must be one of {sorted(ROLES)}")
-                    role = "hook" if bi == 0 else "evidence"
+                if role not in ROLES:  # cosmetic: map it in code, never spend a repair round on a label
+                    role = "hook" if bi == 0 else ROLE_SYNONYMS.get(role, "evidence")
                 if btype == "sot":
                     if mode == "vo":
                         cerr.append(f"{bw}: mode 'vo' cannot contain soundbites")
@@ -358,6 +366,10 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
             bare = bare_answer(ctx, beats_out[0]) if beats_out[0]["type"] == "sot" else None
             if bare:
                 cerr.append(f"{where}: {bare}; open on a line that states the fact itself")
+            else:
+                dep = dependent_opener(ctx, beats_out, 0)
+                if dep:
+                    csoft.append(f"{where}: the hook {dep}; open on a line that stands on its own")
             if beats_out[0]["type"] == "sot" and any(ctx.by_id[u].get("reporter") for u in beats_out[0]["units"]):
                 cerr.append(
                     f"{where}: the hook is the reporter's question ({beats_out[0]['units'][0]}); open on the "
@@ -411,6 +423,7 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                         ovs.remove(o)
                         csoft_ov.append(f"{where}: stat {o.get('value')!r} repeats the title card (graphic dropped)")
             csoft += csoft_ov
+            fixed = keep_qualifiers(ovs, ctx, where)
             auto_id = _auto_lower_third(beats_out, ovs, ctx)
             if auto_id:
                 ovs.append(auto_id)
@@ -449,10 +462,70 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     },
                     "_errors": cerr,
                     "_soft": csoft,
+                    "fixes": fixed,
                 }
             )
     errs += _overlap_issues(cuts, ctx)
     return cuts, errs, angles_out
+
+
+_APPROX_PARTS = {"more", "less", "fewer", "than", "up", "to", "at", "least", "close", "over", "under"}
+
+
+def keep_qualifiers(ovs: list[dict], ctx: Ctx, where: str) -> list[str]:
+    """The speaker said "about forty percent" and the card says "40%": put the qualifier back in code
+    ("About 40%") instead of holding the cut. Small models drop "about" almost every time. Returns notes."""
+    from .editorial import APPROX, dropped_approximation
+
+    notes = []
+    for o in ovs:
+        if o.get("type") not in ("stat", "hook_text"):
+            continue
+        srcs = [ctx.source_text(x) or "" for x in o.get("sources", [])]
+        text = f"{o.get('value', '')} {o.get('label', '')}" if o["type"] == "stat" else _str(o.get("text"))
+        hit = dropped_approximation(text, srcs)
+        if not hit:
+            continue
+        _shown, phrase = hit
+        lead = []
+        for w in phrase.split():
+            t = norm_token(w)
+            if t in APPROX or t in (
+                "more",
+                "less",
+                "fewer",
+                "than",
+                "up",
+                "to",
+                "at",
+                "least",
+                "close",
+                "over",
+                "under",
+            ):
+                lead.append(t)
+            else:
+                break
+        q = " ".join(lead) or "about"
+        if o["type"] == "stat":
+            old = _str(o.get("value"))
+            new = f"{q.capitalize()} {old}"
+            if len(new) > 12:  # a stat value has to fit the card: move the qualifier to the label
+                o["label"] = f"{q} {_str(o.get('label'))}".strip()
+                new = old
+            o["value"] = new
+            what = f"stat {old!r} -> {o['value']!r} {o['label']!r}".rstrip()
+        else:
+            toks = _str(o.get("text")).split()
+            k = next((i for i, t in enumerate(toks) if numbers_in(t)), None)
+            if k is None:
+                continue
+            old = " ".join(toks)
+            toks.insert(k, q if k else q.capitalize())
+            o["text"] = " ".join(toks)
+            what = f"title {old!r} -> {o['text']!r}"
+        notes.append(f'{where}: {what}: kept the speaker\'s qualifier ("{phrase}")')
+    return notes
 
 
 def clean_hashtags(tags: list, brand: dict, notes: list[str], where: str) -> list[str]:
@@ -480,11 +553,26 @@ _ID = r"[us]\d{3}"
 def editor_text(text: str) -> str:
     """An angle summary is read by an editor: take out unit and sentence ids (a small model often gets
     them wrong, and the beat table already shows the real ones)."""
+    # a sentence that is only a list of ids ("Uses s001, s003 for context.") says nothing to an editor
     t = re.sub(rf"\s*\((?:[^()]*\b{_ID}\b[^()]*)\)", "", text)  # "(u009, u010 NEW)"
+    keep = []
+    for sent in re.split(r"(?<=[.!?])\s+", t):
+        ids = re.findall(rf"\b{_ID}\b", sent)
+        rest = re.sub(
+            rf"\b{_ID}\b|\b(and|units?|lines?|sentences?|for|from|uses?|cites?|see)\b|[,&\-\u2013]",
+            " ",
+            sent,
+            flags=re.I,
+        )
+        if len(ids) >= 2 and len(rest.split()) <= 3:
+            continue
+        keep.append(sent)
+    t = " ".join(keep)
     t = re.sub(rf"\b(?:units?\s+)?{_ID}\s*(?:[-\u2013]|to|through)\s*{_ID}\b", "these lines", t)
     t = re.sub(rf"\b(?:units?|lines?)\s+{_ID}(?:\s*(?:,|and)\s*{_ID})*\b", "these lines", t)
     t = re.sub(r"\bs\d{3}\b", "the story", t)
     t = re.sub(r"\bu\d{3}\b", "an interview line", t)
+    t = re.sub(r"\b(the story|an interview line)(?:\s*(?:,|and)\s*\1)+", r"\1", t)
     return re.sub(r"\s+([,.;:])", r"\1", re.sub(r"\s{2,}", " ", t)).strip()
 
 
@@ -546,6 +634,56 @@ def bare_answer(ctx, beat: dict) -> str | None:
     if len(toks) <= 6 and ((toks[:1] and toks[0] in _REPLY) or u.get("n_content", 9) < 3):
         return f'the hook "{beat.get("text", u["clean"])}" only answers the reporter\'s question ({prev["id"]})'
     return None
+
+
+# a sentence that opens on one of these only makes sense after the line it answers or continues
+DEPENDENT_OPENERS = {
+    "yes",
+    "no",
+    "yeah",
+    "yep",
+    "nope",
+    "unless",
+    "because",
+    "which",
+    "and",
+    "or",
+    "except",
+    "although",
+    "though",
+}
+
+
+def dependent_opener(ctx, beats: list[dict], bi: int) -> str | None:
+    """Beat `bi` opens on "Yes, but...", "Unless we hire...", "Because..." and the line it depends on is not
+    the beat right before it. Returns the problem, naming the missing line."""
+    b = beats[bi]
+    if b.get("type") != "sot" or not b.get("units"):
+        return None
+    k0 = ctx.index.get(b["units"][0])
+    if k0 is None or k0 == 0:
+        return None
+    u0 = ctx.units[k0]
+    if b.get("w0", u0["w0"]) != u0["w0"]:
+        return None  # the bite already starts past the opener
+    toks = [norm_token(t) for t in (b.get("text") or u0["clean"]).split()]
+    toks = [t for t in toks if t]
+    if not toks or toks[0] not in DEPENDENT_OPENERS:
+        return None
+    prev = beats[bi - 1] if bi > 0 else None
+    if prev and prev.get("type") == "sot" and prev.get("units") and ctx.index.get(prev["units"][-1]) == k0 - 1:
+        return None
+    before = ctx.units[k0 - 1]
+    opener = (b.get("text") or u0["clean"]).split()[0].strip(",.;:")
+    if before.get("reporter") and before["clean"].rstrip().endswith("?"):
+        q = before["clean"]
+        return f'opens on "{opener}", which answers the reporter\'s question "{q}" that the cut leaves out'
+    return f'opens on "{opener}", which depends on the sentence before it ("{before["clean"]}") that the cut leaves out'
+
+
+def _leans_back(ctx, u: dict) -> bool:
+    """Unit u, played on its own, opens on a word that needs the line before it ("Yes, but...")."""
+    return bool(dependent_opener(ctx, [{"type": "sot", "units": [u["id"]], "w0": u["w0"]}], 0))
 
 
 def _overlap_issues(cuts: list[dict], ctx: Ctx, soft: float = 0.3, hard: float = 0.6) -> list[str]:
@@ -833,10 +971,25 @@ def _gist(text: str) -> set:
     return words | {f"#{n:g}" for n in numbers_in(text)}
 
 
+def _soft_weight(note: str) -> float:
+    """How much a craft note costs when picking the best of several model rounds: a cut outside the allowed
+    length is a worse edit than a dropped graphic, which is worse than a hashtag the code already removed."""
+    n = note.lower()
+    if "but target is" in n or "too long" in n or "short:" in n:
+        return 4.0
+    if "angles must be different" in n or "the hook opens on" in n:
+        return 3.0
+    if "graphic dropped" in n or "hook_text" in n:
+        return 1.0
+    if "hashtag" in n:
+        return 0.1
+    return 0.5
+
+
 def _plan_score(result) -> float:
     cuts = result[0]
     good = [c for c in cuts if not c["_errors"]]
-    return 10 * len(good) - sum(len(c.get("_soft") or []) for c in good)
+    return 10 * len(good) - sum(_soft_weight(x) for c in good for x in (c.get("_soft") or []))
 
 
 def _duration_hint(ctx: Ctx, beats: list[dict], total: float, target: int) -> str:
@@ -963,7 +1116,7 @@ def _make_plan(ctx: Ctx) -> dict:
                 dropped = [c["id"] for c in cuts if c["_errors"]]
                 for c in good:
                     c.pop("_errors", None)
-                    notes = c.pop("_soft", None)
+                    notes = (c.pop("_soft", None) or []) + (c.pop("fixes", None) or [])
                     if notes:
                         c["plan_notes"] = notes
                 warn = errs + ([f"dropped invalid cuts {dropped}"] if dropped else [])
@@ -985,6 +1138,9 @@ def _make_plan(ctx: Ctx) -> dict:
     for c in cuts:
         c.pop("_errors", None)
         c.pop("_soft", None)
+        if c.get("fixes"):
+            c["plan_notes"] = c.pop("fixes")
+        c.pop("fixes", None)
     return {
         "source": "heuristic",
         "angles": angles,
@@ -1143,6 +1299,15 @@ def _hook_text(u: dict) -> str:
             ws = ws[start:end]
     out = []
     limit = 9 if any(_neg(norm_token(w)) for w in ws[:9]) else 7
+    # "Nobody loses a job, but about twelve staff will lose shifts": the clause after "but" is the news, and
+    # a title that stops at the comma says the opposite of the bite
+    turn = next(
+        (k for k in range(min(len(ws) - 3, 12)) if re.search(r",$", ws[k]) and norm_token(ws[k + 1]) == "but"), None
+    )
+    if turn is not None:
+        ws = ws[turn + 2 :]
+        ws[0] = ws[0][:1].upper() + ws[0][1:]
+        limit = 9 if any(_neg(norm_token(w)) for w in ws[:9]) else 7
     for w in ws:
         out.append(w)
         if len(out) >= limit or (len(out) >= 4 and re.search(r"[,.;:!?]$", w)):
@@ -1222,7 +1387,10 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
         and not u.get("reporter")
         and ((ctx.nov or {}).get("units", {}).get(u["id"], {}).get("label") not in ("quoted",))
     ]
-    hooks = sorted([u for u in usable if 1.2 <= u["dur"] <= float(e["hook_max_s"])], key=lambda u: -scores[u["id"]])
+    hooks = sorted(
+        [u for u in usable if 1.2 <= u["dur"] <= float(e["hook_max_s"]) and not _leans_back(ctx, u)],
+        key=lambda u: -scores[u["id"]],
+    )
     if ctx.fmt == "presenter" and hooks:
         # a presenter's opening line names the subject: use it unless it's weak
         cut_off = sorted(scores[u["id"]] for u in hooks)[len(hooks) // 2]
@@ -1270,6 +1438,7 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
                         for u in usable
                         if u["id"] != hook["id"]
                         and u["dur"] <= 14
+                        and not _leans_back(ctx, u)
                         and (fr["reorder_body"] or u["start"] > hook["start"])
                     ],
                     key=lambda u: (u["id"] in used_units, -scores[u["id"]]),  # other angles' bites last

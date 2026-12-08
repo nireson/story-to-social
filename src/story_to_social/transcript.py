@@ -41,8 +41,12 @@ def _split_cue(text: str, start: float, end: float, speaker: str | None) -> list
     out, t = [], start
     for w, k in zip(ws, weights, strict=False):
         d = span * k / total
-        out.append({"text": w, "start": round(t, 3), "end": round(t + d * 0.92, 3), "speaker": speaker})
+        out.append({"text": w, "start": round(t, 3), "end": round(t + d * 0.92, 3), "speaker": speaker, "est": True})
         t += d
+    # the cue's own edges are real times (a captioner set them); everything inside is an estimate
+    out[0]["cue_start"] = True
+    out[-1]["cue_end"] = True
+    out[-1]["end"] = round(end, 3)
     return out
 
 
@@ -202,7 +206,7 @@ def _from_srt_vtt(text: str) -> list[dict]:
                 parts.append((None, raw))
             cue_text_len = sum(len(re.sub(r"<[^>]+>", "", p[1])) for p in parts) or 1
             t = start
-            for spk_tag, body in parts:
+            for pi, (spk_tag, body) in enumerate(parts):
                 body = html.unescape(re.sub(r"<[^>]+>", "", body))
                 body = re.sub(r"\{\\[^}]*\}", "", body).strip()
                 if spk_tag:
@@ -213,6 +217,8 @@ def _from_srt_vtt(text: str) -> list[dict]:
                 speaker, body = _speaker_prefix(body, speaker)
                 body = re.sub(r"^-\s*", "", body)
                 share = (end - start) * max(1, len(body)) / cue_text_len
+                if pi == len(parts) - 1:  # the last voice in the cue runs to the cue's own end time
+                    share = end - t
                 ws += _split_cue(body, t, t + share, speaker)
                 t += share
             break

@@ -92,7 +92,13 @@ def cmd_render(a: argparse.Namespace) -> int:
 
     aspects = check_aspects(a.aspects.split(","), "--aspects") if a.aspects else None
     job = Job(a.job, _job_cfg(a), replay=a.replay, shown_as=a.job)
-    job.render(only=a.cuts.split(",") if a.cuts else None, aspects=aspects)
+    only = [c.strip() for c in a.cuts.split(",") if c.strip()] if a.cuts else None
+    if only:
+        known = sorted(p.stem for p in job.p("cuts").glob("*.json"))
+        bad = [c for c in only if c not in known]
+        if bad:
+            raise S2SError(f"no cut named {', '.join(bad)} in {a.job}; cuts are: {', '.join(known) or '(none)'}")
+    job.render(only=only, aspects=aspects)
     _summary(job, job.export())
     return 0
 

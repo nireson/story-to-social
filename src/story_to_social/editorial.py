@@ -236,6 +236,21 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                     f"('{edge[0]['text']}') wasn't heard by speech recognition; its timing is estimated",
                     "watch the edit point",
                 )
+            else:
+                guess = [
+                    w
+                    for w, flag in ((words[w0], "snap_start"), (words[w1], "snap_end"))
+                    if w.get("est") and not w.get(flag)
+                ]
+                if guess:
+                    add(
+                        "warn",
+                        "meaning",
+                        bi,
+                        f"the edit at '{guess[0]['text']}' comes from caption timing and no pause was found in the "
+                        "audio there; the cut may clip a word",
+                        "listen to the edit point, or use a word-timed transcript",
+                    )
             if b.get("speaker") and (speaker_info(b["speaker"], ctx.cfg["brand"]) or {}).get("is_reporter"):
                 add("warn", "attribution", bi, "soundbite is the reporter speaking; make sure it is clearly a question")
             if bi > 0 and last_src is not None and b["src_start"] < last_src:
@@ -277,10 +292,14 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
             add("warn", "fact", o.get("beat"), f"on-screen {o['type']} rounds {m['rounded']} from its source")
         # only when the card is about the negated sentence (shares content words with it)
         card_stems = {stem(norm_token(x)) for x in text.split() if len(norm_token(x)) > 3}
+        # judged per clause: "Nobody loses a job, but twelve staff lose shifts" has a negation, but not in the
+        # clause a "Twelve staff lose shifts" card is about
+        clauses = [c for st in srcs for c in re.split(r"[,;]\s+(?=but\b)|;", st)]
         src_neg = any(
-            any(_danger(t) for t in (norm_token(x) for x in st.split()))
-            and len(card_stems & {stem(norm_token(x)) for x in st.split() if len(norm_token(x)) > 3}) >= 1
-            for st in srcs
+            any(_danger(t) for t in (norm_token(x) for x in cl.split()))
+            and len(card_stems & {stem(norm_token(x)) for x in cl.split() if len(norm_token(x)) > 3})
+            >= (1 if len(clauses) == len(srcs) else 2)
+            for cl in clauses
         )
         txt_neg = any(_danger(norm_token(x)) or norm_token(x) in ("only", "no") for x in text.split())
         if src_neg and not txt_neg and o["type"] in ("hook_text", "context", "label"):
@@ -314,16 +333,27 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 "block" if o["type"] == "hook_text" else "warn",
                 "fact",
                 o.get("beat"),
-                f"on-screen {o['type']} says {', '.join(repr(d) for d in drift)} but its sources don't; "
-                "check the wording doesn't change the facts",
+                f"on-screen {o['type']} says {', '.join(repr(d) for d in drift)} but its sources don't"
+                + (f'; the speaker said "{said_approx}"' if (said_approx := _approx_phrase(srcs)) else "")
+                + "; check the wording doesn't change the facts",
                 "use the source's own words",
             )
     if cut["beats"] and getattr(ctx, "index", None) is not None:
-        from .planner import bare_answer
+        from .planner import bare_answer, dependent_opener
 
         bare = bare_answer(ctx, cut["beats"][0])
         if bare:
             add("block", "meaning", 0, bare, "open on a line that states the fact, or put the question on screen")
+        else:
+            dep = dependent_opener(ctx, cut["beats"], 0)
+            if dep:
+                add(
+                    "block",
+                    "meaning",
+                    0,
+                    f"the hook {dep}",
+                    "open on a line that stands on its own, or play the line it depends on first",
+                )
     if ctx.story and cut["beats"] and cut["beats"][0]["type"] == "sot":
         lab = ((ctx.nov or {}).get("units", {}).get(cut["beats"][0]["units"][0]) or {}).get("label")
         if lab in ("covered", "quoted"):
@@ -390,6 +420,8 @@ def order_issues(cut: dict, ctx) -> list[tuple]:
     """Problems in how bites are put together: a question after its own answer, a bite that leans on a line
     the cut left out ("But it takes eight weeks..."), a short answer that set the scope of the bite after it
     ("In kindergarten, yes." / "We expect classes of twenty-eight"), and lines the story already quoted."""
+    from .planner import dependent_opener
+
     out: list[tuple] = []
     beats = cut["beats"]
     units = ctx.units
@@ -425,7 +457,18 @@ def order_issues(cut: dict, ctx) -> list[tuple]:
         prev_last = ctx.index.get(prev["units"][-1]) if prev and prev["type"] == "sot" and prev.get("units") else None
         follows_source = prev_last is not None and prev_last == k0 - 1
         first = norm_token((b.get("text") or "").split()[0] if b.get("text") else "")
-        if bi > 0 and first in _ANAPHORA and not follows_source and b["w0"] == u0["w0"]:
+        dep = dependent_opener(ctx, beats, bi) if bi > 0 else None
+        if dep:
+            out.append(
+                (
+                    "warn",
+                    "meaning",
+                    bi,
+                    f"this bite {dep}",
+                    "add the line before it, start the bite after the opener, or move it next to what it answers",
+                )
+            )
+        elif bi > 0 and first in _ANAPHORA and not follows_source and b["w0"] == u0["w0"]:
             before = units[k0 - 1]["clean"] if k0 > 0 else ""
             out.append(
                 (
@@ -586,6 +629,21 @@ def _approx_before(toks: list[str], i: int) -> str | None:
 _MONEY = re.compile(r"[$€£¥]|\b(dollars?|cents?|euros?|pounds? sterling|bucks)\b", re.I)
 
 
+def _approx_phrase(sources: list[str]) -> str | None:
+    """The first estimate in the sources, as said ("about forty percent")."""
+    for src in sources:
+        raw = (src or "").split()
+        toks = [norm_token(x) for x in raw]
+        for i in range(len(toks)):
+            q = _approx_before(toks, i)
+            if q and _is_num_word({"text": raw[i]}):
+                j = i
+                while j < len(toks) and (_is_num_word({"text": raw[j]}) or toks[j] in ("percent", "and", "point")):
+                    j += 1
+                return " ".join(x.strip(",.;:") for x in raw[i - len(q.split()) : j]).lower()
+    return None
+
+
 def currency_mismatch(text: str, sources: list[str]) -> bool:
     """On-screen money sign on a figure no cited source gives as money ("$8 weeks")."""
     return bool(re.search(r"[$€£¥]", text)) and not any(_MONEY.search(s or "") for s in sources)
@@ -740,6 +798,16 @@ def _written(cut: dict) -> tuple[str, set[str]]:
     return " ".join(parts), used
 
 
+# words a real objection uses: a contradiction, a difference, an overstatement, something missing
+_OBJECTION = re.compile(
+    r"\b(but|not|no|n't|never|claims?|implies|implied|suggests?|overstat\w*|understat\w*|exaggerat\w*|"
+    r"misleading|mislead\w*|wrong|incorrect|inaccurate|error|differs?|different|mismatch\w*|contradict\w*|"
+    r"unsupported|untraced|missing|omit\w*|drops?|dropped|leaves? out|out of context|changes?|rather than|"
+    r"instead|only|should|must|unclear|ambiguous|hangs?|exact|estimate|rounded|turns?|makes? it sound)\b",
+    re.I,
+)
+
+
 def vet_finding(f: dict, cut_text: str, written: str | None = None, used: set[str] | None = None) -> dict | None:
     """A model finding holds a cut only when it reads as a finished judgment and quotes the words it is
     about. Small local models sometimes return their reasoning ("Wait, checking the input again...") or
@@ -754,6 +822,10 @@ def vet_finding(f: dict, cut_text: str, written: str | None = None, used: set[st
             f["severity"] = "warn"
             f["note"] = "model reasoning was unclear, so this is a warning, not a hold"
         return f
+    if f["severity"] == "block" and not _OBJECTION.search(problem + " " + (f.get("fix") or "")):
+        # "Speaker Maria states the commissioners cut $200,000" describes the bite; it names no error
+        f["severity"] = "warn"
+        f["note"] = "the model described the line but named no error in it, so this is a warning, not a hold"
     if f["severity"] == "block":
         q = _squash(f.get("quote") or "")
         if not q or q not in _squash(cut_text):

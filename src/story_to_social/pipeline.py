@@ -21,6 +21,7 @@ from typing import Any
 
 from . import editorial, export, novelty
 from .asr import align_words, transcribe
+from .audiosnap import snap_cue_words
 from .formats import detect as detect_format
 from .graphics import frame_size
 from .llm import LLM, LLMError, make_provider
@@ -31,7 +32,7 @@ from .story import load_story
 from .timeline import add_branding, build_edl, span_duration
 from .transcript import load_transcript
 from .units import build_units, fix_words, mark_words
-from .util import S2SError, log, probe, read_json, write_json
+from .util import S2SError, log, probe, read_json, tc, write_json
 
 
 def guess_reporters(words: list[dict]) -> list[str]:
@@ -52,6 +53,16 @@ def guess_reporters(words: list[dict]) -> list[str]:
         return []
     main = max(talk, key=lambda k: talk[k])
     return sorted(sp for sp, (q, n) in sent.items() if sp != main and q >= 1 and q / n >= 0.5)
+
+
+def check_transcript_fits(words: list[dict], video_dur: float, tname: str, vname: str) -> None:
+    """A transcript from a different (longer) recording would plan fine and then fail at render. Stop now."""
+    last = max((w["end"] for w in words if w.get("end") is not None), default=0.0)
+    if video_dur and last > video_dur + 1.0:
+        raise S2SError(
+            f"{tname} runs to {tc(last)} but {vname} is only {tc(video_dur)} long; is this the right "
+            "transcript for this video?"
+        )
 
 
 def now() -> str:
@@ -114,10 +125,21 @@ class Job:
             tr = load_transcript(transcript)
             words = tr["words"]
             log(f"  transcript: {tr['format']}, {len(words)} words, timing={tr['timing']}")
+            self.meta["timing"] = tr["timing"]
+            if tr["timing"] != "none":
+                check_transcript_fits(words, float(info["duration"]), Path(transcript).name, vp.name)
             if tr["timing"] == "none":
                 words = align_words(words, transcribe(vp, self.cfg))
+            elif tr["timing"] == "cue":
+                words, st = snap_cue_words(words, vp, self.cfg)
+                self.meta["snap"] = st
+                log(
+                    f"  cue timing: {st['snapped']} of {st['boundaries']} sentence/cue ends moved onto pauses "
+                    "in the audio" + ("" if st["snapped"] >= st["boundaries"] else "; the rest are estimates")
+                )
         else:
             words = transcribe(vp, self.cfg)
+            self.meta["timing"] = "asr"
         words = mark_words(fix_words(words, self.cfg))
         write_json(self.p("analysis", "words.json"), words)
         st = load_story(story, self.cfg) if story else None
@@ -311,6 +333,8 @@ class Job:
             "brand": self.cfg.get("brand") or {},
             "tolerance": self.cfg["plan"]["duration_tolerance"],
             "run_seconds": self.meta.get("run_seconds"),
+            "timing": self.meta.get("timing"),
+            "snap": self.meta.get("snap"),
         }
         return export.review_html(
             job,
