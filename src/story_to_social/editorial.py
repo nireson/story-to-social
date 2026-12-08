@@ -112,6 +112,10 @@ def lookbehind(words, w0, speaker, max_words=6):
     return out
 
 
+# words that open a sentence by pointing back at the one before it
+BACK_REF = {"that", "this", "it", "those", "these", "which", "thats", "that's", "its", "it's"}
+
+
 def rule_issues(cut: dict, ctx) -> list[dict]:
     ecfg = ctx.cfg["editorial"]
     words = ctx.words
@@ -208,13 +212,32 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                         "end after the whole number",
                     )
                 else:
-                    add(
-                        "warn",
-                        "meaning",
-                        bi,
-                        f'soundbite ends mid-sentence (speaker continues: "{rest}")',
-                        "check the bite still says what the speaker meant",
+                    # "we came down, | That is walking speed.": with the rest of the sentence gone, a next bite
+                    # that opens by pointing back ("That", "It") points at the wrong thing
+                    nxt = beats[bi + 1] if bi + 1 < len(beats) else None
+                    first = (
+                        next((w for w in words[nxt["w0"] : nxt["w1"] + 1] if not w.get("filler")), None)
+                        if nxt and nxt["type"] == "sot"
+                        else None
                     )
+                    ptr = norm_token(first["text"]) if first else ""
+                    if ptr in BACK_REF:
+                        add(
+                            "block",
+                            "meaning",
+                            bi,
+                            f'soundbite ends mid-sentence (speaker continues: "{rest}") and the next bite opens '
+                            f"on '{first['text']}', which now points back at the wrong words",
+                            "extend the bite through what the next bite refers to, or reorder",
+                        )
+                    else:
+                        add(
+                            "warn",
+                            "meaning",
+                            bi,
+                            f'soundbite ends mid-sentence (speaker continues: "{rest}")',
+                            "check the bite still says what the speaker meant",
+                        )
             elif (
                 hard_stop
                 and ahead

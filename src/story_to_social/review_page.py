@@ -376,6 +376,9 @@ def written_by(c: dict, job: dict) -> str:
         return "rules (lifted from the speaker's words)"
     who = job.get("planner_model") or "a language model"
     if str(who).startswith("replay"):
+        rec = str(who)[len("replay") :].strip()
+        if rec.startswith("of "):
+            return f"a language model ({rec[3:]}; replies recorded from a live run and replayed)"
         return "a language model (replayed replies)"
     return f"a language model ({who})"
 
@@ -466,8 +469,9 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
         if len(first) > 150:
             first = first[:147].rsplit(" ", 1)[0].rstrip(",;:") + "..."
         more = f" (and {len(holds) - 1} more hold{'s' if len(holds) > 2 else ''})" if len(holds) > 1 else ""
-        more += " See the first finding below."
-        body.append(f"<div class=heldwhy><b>Held because</b> {E(first[:1].lower() + first[1:])}{E(more)}</div>")
+        line = (first[:1].lower() + first[1:]).rstrip() + more
+        line += ("" if line.endswith((".", "!", "?")) else ".") + " See the first finding below."
+        body.append(f"<div class=heldwhy><b>Held because</b> {E(line)}</div>")
     body.append(_issues(c))
     if held(c):
         jp = job.get("path") or job["name"]
@@ -617,7 +621,12 @@ def render_page(
     n_held = sts.count("blocked")
     planner = job.get("planner_model") or job.get("planner") or ""
     if planner.startswith("replay"):
-        planner = "replayed model replies (offline demo)"
+        rec = planner[len("replay") :].strip()
+        planner = (
+            f"recorded {rec[3:]} replies, replayed offline"
+            if rec.startswith("of ")
+            else "replayed model replies (offline demo)"
+        )
     dur = job.get("duration")
     meta = [
         f"Source <b>{E(job.get('video_name') or '')}</b>" + (f" ({tc(dur)})" if dur else ""),

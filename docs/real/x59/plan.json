@@ -1,0 +1,269 @@
+{
+  "source": "llm",
+  "angles": [
+    {
+      "id": "a1",
+      "title": "Proving a Doubted Concept",
+      "why": "Focuses on the NEW detail that the team had to prove a concept people doubted (u009), contrasting with the story's claim of an easy triumph. Adds the pilot's perspective on the team trusting him despite doubts."
+    },
+    {
+      "id": "a2",
+      "title": "Mission Takes Over",
+      "why": "Uses the NEW reflection on the weight of the moment and how the mission took over (u015). Contrasts with the story's focus on celebration by highlighting the intense pressure and checklist reality."
+    }
+  ],
+  "cuts": [
+    {
+      "schema": "s2s-cut/1",
+      "id": "a1-30",
+      "angle": "a1",
+      "title": "Proving a Doubted Concept",
+      "why": "Focuses on the new detail that the team had to prove a concept people doubted, contrasting with the story's claim of an easy triumph. Adds the pilot's perspective on the team trusting him despite doubts.",
+      "target_s": 30,
+      "mode": "soundbite",
+      "format": "presenter",
+      "estimate_s": 25.3,
+      "beats": [
+        {
+          "type": "sot",
+          "role": "hook",
+          "units": [
+            "u009"
+          ],
+          "w0": 131,
+          "w1": 144,
+          "text": "To go prove a concept that at one point people doubted could be done.",
+          "speaker": null,
+          "dur": 5.54,
+          "src_start": 50.717
+        },
+        {
+          "type": "sot",
+          "role": "context",
+          "units": [
+            "u011",
+            "u012"
+          ],
+          "w0": 147,
+          "w1": 184,
+          "text": "I never would have guessed when I was 16 years old and I wanted to be a test pilot, that I'd ever have the opportunity to do a first flight, let alone a first flight on an X-plane.",
+          "speaker": null,
+          "dur": 10.2,
+          "src_start": 57.524
+        },
+        {
+          "type": "sot",
+          "role": "evidence",
+          "units": [
+            "u003"
+          ],
+          "w0": 50,
+          "w1": 62,
+          "text": "I wasn't worried about anything because I knew the team had my back.",
+          "speaker": null,
+          "dur": 4.49,
+          "src_start": 16.616
+        },
+        {
+          "type": "sot",
+          "role": "payoff",
+          "units": [
+            "u007"
+          ],
+          "w0": 101,
+          "w1": 111,
+          "text": "It's a tremendous accomplishment for all of us associated with X-59.",
+          "speaker": null,
+          "dur": 5.09,
+          "src_start": 36.97
+        }
+      ],
+      "overlays": [
+        {
+          "type": "subject",
+          "beat": 0,
+          "text": "X-59 Proves Doubted Concept",
+          "sources": [
+            "u007"
+          ]
+        }
+      ],
+      "social": {
+        "caption": "They doubted it. We proved them wrong.",
+        "hashtags": [
+          "#X59",
+          "#NASA",
+          "#FirstFlight"
+        ],
+        "title_options": [
+          "They Doubt It?",
+          "16-Year-Old Dream Comes True",
+          "Proving a Doubted Concept"
+        ],
+        "cover_text": ""
+      },
+      "plan_notes": [
+        "cut a1-30 overlay 1: lower third names 'S0' but beat 2 is None speaking (graphic dropped)"
+      ]
+    }
+  ],
+  "warnings": [
+    "cut a1-30 overlay 1: lower third names 'S0' but beat 2 is None speaking (graphic dropped)",
+    "cut a2-30 beat 0: unknown unit id(s) ['u015']",
+    "cut a2-30 beat 1: unknown unit id(s) ['u013', 'u014']",
+    "cut a2-30: the first beat must have role 'hook'",
+    "cut a2-30: estimated 6.8s but target is 30s (allowed 22-38s); about 23s short: extend soundbites into the next sentence: beat 0 + u011 (4.0s); or add soundbites such as u009 (5.5s), u003 (7.1s), u007 (5.1s), u002 (6.3s); keep beats in source order",
+    "cut a2-30 beat 2: start_at 'Then, with a deep breath, steady hands' is not in ['u010']; the bite starts at the beginning of the unit (copy words exactly to trim it)",
+    "cut a2-30 overlay 0: beat -1 out of range (0-1) (graphic dropped)",
+    "cut a2-30 overlay 1: lower third names 'S0' but beat 0 is None speaking (graphic dropped)",
+    "dropped cut a2-30: unknown unit id(s) ['u015']"
+  ],
+  "raw": {
+    "angles": [
+      {
+        "id": "a1",
+        "title": "Proving a Doubted Concept",
+        "why": "Focuses on the NEW detail that the team had to prove a concept people doubted (u009), contrasting with the story's claim of an easy triumph. Adds the pilot's perspective on the team trusting him despite doubts.",
+        "cuts": [
+          {
+            "target_s": 30,
+            "mode": "soundbite",
+            "beats": [
+              {
+                "type": "sot",
+                "role": "hook",
+                "units": [
+                  "u009"
+                ],
+                "start_at": "To go prove a concept that at one point people doubted could be done"
+              },
+              {
+                "type": "sot",
+                "role": "context",
+                "units": [
+                  "u011",
+                  "u012"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "evidence",
+                "units": [
+                  "u003"
+                ],
+                "start_at": "I wasn't worried about anything because I knew the team had my back"
+              },
+              {
+                "type": "sot",
+                "role": "payoff",
+                "units": [
+                  "u007"
+                ]
+              }
+            ],
+            "overlays": [
+              {
+                "type": "subject",
+                "beat": 0,
+                "text": "X-59 Proves Doubted Concept",
+                "sources": [
+                  "u007"
+                ]
+              },
+              {
+                "type": "lower_third",
+                "beat": 2,
+                "speaker": "S0"
+              }
+            ],
+            "social": {
+              "caption": "They doubted it. We proved them wrong. #X59 #NASA #FirstFlight",
+              "hashtags": [
+                "#X59",
+                "#NASA",
+                "#FirstFlight"
+              ],
+              "title_options": [
+                "They Doubt It?",
+                "16-Year-Old Dream Comes True",
+                "Proving a Doubted Concept"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "a2",
+        "title": "Mission Takes Over",
+        "why": "Uses the NEW reflection on the weight of the moment and how the mission took over (u015). Contrasts with the story's focus on celebration by highlighting the intense pressure and checklist reality.",
+        "cuts": [
+          {
+            "target_s": 30,
+            "mode": "soundbite",
+            "beats": [
+              {
+                "type": "sot",
+                "role": "hook",
+                "units": [
+                  "u015"
+                ],
+                "start_at": "But then the mission takes over"
+              },
+              {
+                "type": "sot",
+                "role": "context",
+                "units": [
+                  "u013",
+                  "u014"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "tension",
+                "units": [
+                  "u010"
+                ],
+                "start_at": "Then, with a deep breath, steady hands"
+              },
+              {
+                "type": "sot",
+                "role": "payoff",
+                "units": [
+                  "u005"
+                ]
+              }
+            ],
+            "overlays": [
+              {
+                "type": "subject",
+                "beat": 0,
+                "text": "Pilot on First Flight Mindset",
+                "sources": [
+                  "u015"
+                ]
+              },
+              {
+                "type": "lower_third",
+                "beat": 2,
+                "speaker": "S0"
+              }
+            ],
+            "social": {
+              "caption": "The moment you realize the weight of it... then the mission takes over. #X59 #PilotLife",
+              "hashtags": [
+                "#X59",
+                "#PilotLife",
+                "#WeightOfTheMoment"
+              ],
+              "title_options": [
+                "Did You Feel It?",
+                "The Checklist Starts",
+                "Mission Takes Over"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

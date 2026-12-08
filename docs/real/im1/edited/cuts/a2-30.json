@@ -1,0 +1,114 @@
+{
+  "schema": "s2s-cut/1",
+  "id": "a2-30",
+  "angle": "a2",
+  "title": "The Speed Drop",
+  "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using new numbers an interview line.",
+  "target_s": 30,
+  "mode": "soundbite",
+  "format": "presenter",
+  "estimate_s": 28.8,
+  "beats": [
+    {
+      "type": "sot",
+      "role": "hook",
+      "units": [
+        "u006"
+      ],
+      "w0": 56,
+      "w1": 86,
+      "text": "We were traveling 5,000 miles per hour, and we came down, and touched down at about 6 miles per hour with down range in traverse of about 2 miles per hour.",
+      "speaker": "S0",
+      "dur": 5.2,
+      "src_start": 23.663
+    },
+    {
+      "type": "sot",
+      "role": "evidence",
+      "units": [
+        "u007",
+        "u008"
+      ],
+      "w0": 87,
+      "w1": 114,
+      "text": "That is walking speed, so that is kind of, just an interesting metric for you. We traveled two and a half times the distance to the lunar surface.",
+      "speaker": "S0",
+      "dur": 11.26,
+      "src_start": 37.239
+    },
+    {
+      "type": "sot",
+      "role": "payoff",
+      "units": [
+        "u023",
+        "u024",
+        "u025"
+      ],
+      "w0": 290,
+      "w1": 326,
+      "text": "We think, we came down with like I said, about six miles per hour this way. About two miles per hour this way. And caught a foot in the surface and the lander has tipped like this.",
+      "speaker": "S0",
+      "dur": 12.34,
+      "src_start": 120.693
+    }
+  ],
+  "overlays": [
+    {
+      "type": "subject",
+      "beat": 0,
+      "text": "Landing Speeds",
+      "sources": [
+        "u006"
+      ]
+    },
+    {
+      "type": "stat",
+      "beat": 0,
+      "value": "5,000 mph",
+      "label": "to about 6 mph",
+      "sources": [
+        "u006"
+      ]
+    },
+    {
+      "type": "lower_third",
+      "beat": 0,
+      "speaker": "S0",
+      "sources": [],
+      "auto": true
+    }
+  ],
+  "social": {
+    "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+    "hashtags": [
+      "#SpaceX",
+      "#NASA"
+    ],
+    "title_options": [
+      "Walking Speed"
+    ],
+    "cover_text": ""
+  },
+  "plan_notes": [
+    "cut a2-30: stat label 'to 6 mph' -> 'to about 6 mph': kept the speaker's qualifier (\"about 6\")"
+  ],
+  "editorial": {
+    "status": "warn",
+    "issues": [
+      {
+        "severity": "warn",
+        "kind": "fact",
+        "beat": null,
+        "problem": "the post caption \"They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.\" may say more than the speaker did in this cut: 'in minutes' limits the time frame, whereas the speaker describes a sequence of events (traveling 5000 mph -> catching foot -> tipping) without specifying the duration as 'minutes'",
+        "fix": "match the card to the speaker's words",
+        "by": "model",
+        "card": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it."
+      }
+    ],
+    "approved": false,
+    "approved_by": null,
+    "approved_at": null,
+    "approved_fp": null,
+    "approval_note": null
+  }
+}

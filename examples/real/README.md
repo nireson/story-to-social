@@ -32,3 +32,10 @@ uv run s2s run --video inputs/real/im1/im1.mp4 --transcript inputs/real/im1/im1.
 Swap `--replay examples/real/<name>/replay.json` for `--llm ollama --model qwen3.5:9b`. A small local model
 doesn't give the same plan twice, so a live run can pick different bites, and hold different cuts, than the
 recorded one. To keep a live run as a new replay: `uv run s2s save-replay jobs/x59 my_replay.json`.
+
+## What these jobs produced
+
+The committed output of each job (review page screenshot, plan, cuts, captions, derived frames) is in
+[docs/real/](../../docs/real/), with the story-vs-cut pairs and the errors the tool made.
+`scripts/make_demo.sh` re-runs all three from the replies, applies the one hand edit described there, and
+redraws the README media.

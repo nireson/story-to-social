@@ -4,8 +4,11 @@ Every outside input this repo uses or ships, with its licence and what it is use
 sources are NASA works. NASA's media guidelines
 (https://www.nasa.gov/nasa-brand-center/images-and-media/, checked 2026-12-08) say NASA material is
 generally not subject to copyright in the United States, should credit NASA as the source, and may be
-used in a factual way that does not imply endorsement. The NASA insignia and logotype are not public domain
-and are kept out of committed frames and cards.
+used in a factual way that does not imply endorsement. The NASA insignia and logotype are not public domain.
+No committed cut or frame includes NASA's logo slates (the cuts play only speech, and each video's closing
+slate is never in a bite), and no card or end card uses the insignia. The NASA wordmark is visible where it is
+painted on the X-59 aircraft in NASA's own footage, and the NASA logo is on a cap one speaker wears in the
+Iceland video.
 
 **No endorsement.** NASA did not make, review or endorse this tool or the cuts it makes. Every rendered
 real-source cut carries "Video: NASA" on screen and a credit line on its end card that says NASA does
@@ -13,10 +16,22 @@ not endorse the edit (`brand.badge` and `brand.credit` in `examples/real/*/confi
 
 **What is committed and what isn't.** Videos are not committed. `scripts/fetch_real_inputs.sh` downloads
 them from NASA's servers and checks each file's size and SHA-256 against the value recorded at first
-retrieval. Committed: text snapshots of the three stories (`examples/real/*/story.md`, with page furniture
-and press-contact names, phone numbers and emails removed), short caption excerpts used as test fixtures
-(`tests/fixtures/real/`), and the model replies recorded from live runs (`examples/real/*/replay.json`).
-Titles, cards and post copy in those replies were written by a language model (qwen3.5:9b), not by NASA.
+retrieval. Committed:
+
+- text snapshots of the three stories (`examples/real/*/story.md`, with page furniture and press-contact
+  names, phone numbers and emails removed);
+- short caption excerpts used as test fixtures (`tests/fixtures/real/`);
+- the model replies recorded from live runs (`examples/real/*/replay.json`);
+- derived media made by `scripts/make_demo.sh` from the rendered cuts: `docs/demo.gif` (15 s of IM-1 cut
+  a2-30), `docs/frames.png`, `docs/source-vs-cut.png` (one frame of NASA's video beside the same instant in
+  the cut), and screenshots of the review page (`docs/review.png`, `docs/review-phone.png`, `docs/held.png`);
+- per-source job output in `docs/real/<source>/`: a review-page screenshot, four derived frames, the cuts'
+  caption files (NASA's caption text, re-timed), plan, cut and edit-plan JSON, the novelty report and the post
+  copy.
+
+Every frame strip says under the frames that they are derived from NASA video and that NASA does not endorse the edits; the GIF ends on the end card's credit line, and every frame carries the "Video: NASA" tag. Titles,
+cards, post copy and model-review findings in these files were written by a language model (qwen3.5:9b), not
+by NASA, and are labelled that way.
 
 ## 1. X-59 Team Reflects on Completing First Flight
 

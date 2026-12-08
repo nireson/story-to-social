@@ -1,13 +1,32 @@
 # Run history
 
 Every run I've timed, newest first, with what changed because of it. The README keeps only the summary.
-Times are end to end on an M-series Mac that was shared with other jobs, so they swing.
+Times are end to end on an M-series Mac that was shared with other jobs (four other repos were running model
+calls at the same time on 2026-12-08), so they swing a lot.
 
-## Current version
+## Real sources (NASA, public domain)
+
+Inputs: NASA's video and NASA's own caption file, with NASA's published release or feature as the story. Video
+and caption URLs, story URLs and licences are in [SOURCES.md](../SOURCES.md). The job output (review page,
+plan, cuts, edit plans, captions, frames) is committed in [docs/real/](real/), together with the story-vs-cut
+pairs and the errors. All live runs used qwen3.5:9b through Ollama, with 30 s targets (`plan.targets` in each
+`examples/real/<source>/config.yaml`).
+
+| Date | Source (kind) | Runs, time each | What came out | What the tool got wrong, and what was done |
+| --- | --- | --- | --- | --- |
+| 2026-12-08 | X-59 first flight, 79 s (team interviews over b-roll) | 2 live: 92 s, 513 s (machine busy) | Run 1: 2 cuts with notes. Run 2 (recorded): 1 cut with notes, "Proving a Doubted Concept", which opens on a line the story doesn't have | Run 1's subject card said "Pilot Nils Larson" over a speaker no config identifies: a card naming an unidentified story person is now held. In run 2 the model's second angle cited units that don't exist and copied a story sentence as a trim point; it was dropped |
+| 2026-12-08 | Artemis II Iceland training, 3 min 14 s (field documentary, hand-typed captions) | 2 live: 153 s, 138 s | Both runs: the first angle kept using an unclear caption line and was dropped. Run 2 (recorded): 1 cut with notes, 1 held (a bite drops "the bottom of that ten meters"). Garcia's quoted line was labelled QUOT and never played | a1's subject tag "Artemis II South Pole Prep" comes from the unclear line and wasn't flagged (open). The crop cuts NASA's burned-in name tag in half (open). a1's opener is only partly new |
+| 2026-12-08 | IM-1 news conference, 340-640 s (live briefing, ALL CAPS captions) | 3 live: 157 s, 126 s, 115 s | Run 3 (recorded): a1 "The Tipped Lander Explained" held (hook opens on "And"). a2 "The Speed Drop" was marked ready with notes at the time | a2 cut the hook at "and we came down," so "That is walking speed" seemed to describe 5,000 mph. This is now held by a rule, and I fixed it by hand in `docs/real/im1/edited/`. Before the caption fixes, the model made a "1,000 miles" stat card from the mis-captioned "THAT IS THOUSAND MILES" (the audio says about 600,000) |
+| 2026-12-08 | All three, offline from the recorded replies (`--replay`) | 10 s, 19 s, 23 s | Same plans as the live runs. With the current rules: X-59 1 ready with notes; Iceland 1 ready with notes, 1 held; IM-1 2 held | Replays pin one run each. A live run of the 9B model doesn't give the same plan twice: an independent rerun of IM-1 on the earlier code (the 2 min 19 s rows below) held nothing, where the documented run had held one cut |
+
+To reproduce, run `scripts/fetch_real_inputs.sh` and then the single-line command per source in
+[examples/real/README.md](../examples/real/README.md). `scripts/make_demo.sh` does both, applies the one hand
+edit, and redraws the README media and docs/real/.
+
+## Synthetic inputs (fictional interviews, current version)
 
 | Inputs | Model | Time | Result |
 | --- | --- | --- | --- |
-| NASA IM-1 news conference, 5 min segment, NASA's live captions (SRT); NASA's release as the story, two runs | qwen3.5:9b | 2 min 19 s, 2 min 19 s | Run 1: 2 cuts with notes, led with touchdown speed and engine burns. Run 2 (after the prompt change below): "The Lander Tipped", held for a card that said fuel "caused" the tilt; 1 with notes |
 | Fictional water-utility interview voiced with `say` (SRT), three runs | qwen3.5:9b | 1 min 29 s, 1 min 24 s, 1 min 18 s | Run 1: 2 held (a doubled "under under 6" title, a hook opening on "Unless"). Run 2: 1 cut with notes (the other angle had too little unused tape). Run 3: 1 with notes, 1 held by the model review |
 | The same interview looped to 7.5 min with matching SRT (repeated lines) | qwen3.5:9b | 1 min 40 s | 1 cut; each repeated line played once; 91 of 152 units marked as said twice |
 | Offline demo (`--replay`) | replayed replies | 20 to 40 s | 2 cuts: 1 ready, 1 held by the review (a promise without its condition) |
@@ -17,6 +36,7 @@ Times are end to end on an M-series Mac that was shared with other jobs, so they
 
 | Inputs | Model | Time | Result |
 | --- | --- | --- | --- |
+| NASA IM-1 news conference, 5 min segment, NASA's live captions; NASA's release as the story, two runs (before the caption fixes and the fetch script) | qwen3.5:9b | 2 min 19 s, 2 min 19 s | Run 1: 2 cuts with notes, led with touchdown speed and engine burns. Run 2: "The Lander Tipped", held for a card that said fuel "caused" the tilt; 1 with notes. Captions still carried mis-hearings ("tank wanties") |
 | Fictional clinic interview voiced with `say` (SRT), 30 s targets, three runs | qwen3.5:9b | 1 min 55 s, 1 min 38 s, 1 min 26 s | Run 1: 2 cuts, 1 held (hook opened on "Most of them" with no one named). Runs 2 and 3: 1 cut each; one held for a title card that added "ahead" |
 | Demo inputs, 30 s targets, two runs | qwen3.5:9b | 10 min 7 s, 4 min 1 s | 2 cuts each run, nothing held; run 2's cuts both under the allowed length. One planning call took over 8 minutes on the shared machine |
 | Library interview voiced with `say` (SRT) | qwen3.5:9b | 2 min 32 s | 15 of 16 sentence ends snapped onto pauses; 2 cuts, 1 held for a title card that said "most" |
@@ -46,21 +66,7 @@ Times are end to end on an M-series Mac that was shared with other jobs, so they
   mis-hearings ("solar arrays are Boeing powered"). They are now recased, with names and acronyms spelled the
   way the story spells them, and `>>` starts a new speaker. A trim that dropped "5,000 miles per hour" from
   the start of a sentence was put back.
-
-## Reproducing the NASA run
-
-The video and captions are NASA's (public domain) and are not in this repo. To fetch the same 5-minute
-segment (about 50 MB; ffmpeg reads only that range) and run it:
-
-```bash
-B="https://images-assets.nasa.gov/video/NHQ_2024_0223_NASA%20News%20Conference%20on%20Intuitive%20Machines'%20First%20Lunar%20Landing/NHQ_2024_0223_NASA%20News%20Conference%20on%20Intuitive%20Machines'%20First%20Lunar%20Landing"
-ffmpeg -ss 340 -i "$B~medium.mp4" -t 300 -c copy im1.mp4
-curl -sL "$B.srt" -o full.srt   # then shift the cues by -340 s and keep 0-300 s (any subtitle tool)
-uv run s2s run --video im1.mp4 --transcript im1.srt \
-  --story https://www.nasa.gov/news-release/nasa-tech-contributes-to-soft-moon-landing-agency-science-underway/ \
-  --job jobs/im1 --llm ollama --model qwen3.5:9b --set plan.targets=[30]
-```
-
-The story URL is NASA's release from the day of the news conference. Its page includes contact lines and
-image credits, which the story parser keeps as sentences; they don't match any interview line, so they only
-make the story look longer.
+- **NASA sources, 2026-12-08.** Caption fixes now work on whole phrases and are checked against a second,
+  independent transcript (whisper-large-v3-turbo on the same audio). A scale word with no number ("is thousand
+  miles") is flagged as unclear and kept off cards. A bite cut short before a bite that points back ("That is
+  walking speed") is held. A restored "about" goes on the number that was the estimate.

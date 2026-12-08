@@ -1,0 +1,140 @@
+{
+  "schema": "s2s-cut/1",
+  "id": "a2-30",
+  "angle": "a2",
+  "title": "The Science Mission",
+  "why": "Focuses on the new aspect of 'science questions' and specific rock forms, distinguishing itself from the story's general mention of 'transformational science'. It uses the unique comparison of rock sizes.",
+  "target_s": 30,
+  "mode": "soundbite",
+  "format": "presenter",
+  "estimate_s": 22.8,
+  "beats": [
+    {
+      "type": "sot",
+      "role": "hook",
+      "units": [
+        "u003"
+      ],
+      "w0": 28,
+      "w1": 52,
+      "text": "We'll make observations from orbit, and we have a whole new set of science questions that we hope that Artemis astronauts will help us answer.",
+      "speaker": null,
+      "dur": 6.51,
+      "src_start": 28.011
+    },
+    {
+      "type": "sot",
+      "role": "context",
+      "units": [
+        "u021"
+      ],
+      "w0": 296,
+      "w1": 310,
+      "text": "and there are three big pillars of why we are going back to the moon.",
+      "speaker": null,
+      "dur": 3.37,
+      "src_start": 134.134
+    },
+    {
+      "type": "sot",
+      "role": "evidence",
+      "units": [
+        "u026"
+      ],
+      "w0": 380,
+      "w1": 402,
+      "text": "can everybody start to see maybe softball sized like It’s a fantastic place here in Iceland to be able to train geology.",
+      "speaker": null,
+      "dur": 6.81,
+      "src_start": 160.34
+    },
+    {
+      "type": "sot",
+      "role": "payoff",
+      "units": [
+        "u022"
+      ],
+      "w0": 311,
+      "w1": 326,
+      "text": "inspiration, national posture and science and that science is the part that I'm most excited about.",
+      "speaker": null,
+      "dur": 6.13,
+      "src_start": 137.504
+    }
+  ],
+  "overlays": [
+    {
+      "type": "subject",
+      "beat": 0,
+      "text": "Field Geology Training",
+      "sources": [
+        "u021"
+      ]
+    }
+  ],
+  "social": {
+    "caption": "Testing the science of the south pole. #MoonMission",
+    "hashtags": [
+      "#Artemis",
+      "#Geology",
+      "#Science"
+    ],
+    "title_options": [
+      "Field Geology",
+      "Rock Samples",
+      "Science Goals"
+    ],
+    "cover_text": ""
+  },
+  "editorial": {
+    "status": "blocked",
+    "issues": [
+      {
+        "severity": "block",
+        "kind": "meaning",
+        "beat": 2,
+        "problem": "soundbite starts mid-sentence and drops \"the bottom of that ten meters,\", which limits the claim ('ten')",
+        "fix": "start the bite at the beginning of the sentence",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "meaning",
+        "beat": 2,
+        "problem": "the edit at 'can' comes from caption timing and no pause was found in the audio there; the cut may clip a word",
+        "fix": "listen to the edit point, or use a word-timed transcript",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "meaning",
+        "beat": 3,
+        "problem": "soundbite from 2:17.5 plays after later material (2:40.3); confirm the juxtaposition doesn't imply a link the speaker didn't make",
+        "fix": "",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "meaning",
+        "beat": 1,
+        "problem": "this bite opens on \"and\", which depends on the sentence before it (\"The moon is an amazing place.\") that the cut leaves out",
+        "fix": "add the line before it, start the bite after the opener, or move it next to what it answers",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "fact",
+        "beat": null,
+        "problem": "the post caption \"Testing the science of the south pole. #MoonMission\" may say more than the speaker did in this cut: The card presents 'Testing the science of the south pole' as a current action or primary topic, while the speaker describes it as one of 'three big pillars...",
+        "fix": "match the card to the speaker's words",
+        "by": "model",
+        "card": "Testing the science of the south pole. #MoonMission"
+      }
+    ],
+    "approved": false,
+    "approved_by": null,
+    "approved_at": null,
+    "approved_fp": null,
+    "approval_note": null
+  }
+}

@@ -264,3 +264,15 @@ def test_rerender_after_approval_keeps_brand_and_name_tags(tmp_path: Path, monke
     page = (tmp_path / "out/job/review.html").read_text()
     assert "Riverton Ledger" in page and "Dana Reyes" in page
     assert "uv run s2s approve out/job" in page or "Approved by" in page
+
+
+def test_replayed_real_run_names_the_model_that_wrote_the_text() -> None:
+    # examples/real/*/replay.json records which model wrote the replies; the page says so instead of "replayed"
+    from story_to_social.llm import LLM, ReplayProvider
+    from story_to_social.review_page import written_by
+
+    rec = ReplayProvider({"_recorded": {"planner_model": "ollama qwen3.5:9b"}})
+    label = LLM(rec).label
+    assert label == "replay of ollama qwen3.5:9b"
+    assert "qwen3.5:9b" in written_by({}, {"planner_model": label, "planner": "llm"})
+    assert written_by({}, {"planner_model": LLM(ReplayProvider({})).label}) == "a language model (replayed replies)"

@@ -624,6 +624,21 @@ def keep_qualifiers(ovs: list[dict], ctx: Ctx, where: str) -> list[str]:
             else:
                 break
         q = " ".join(lead) or "about"
+        lab_toks = _str(o.get("label")).split()
+        in_label = (
+            o["type"] == "stat"
+            and not any(num_match(v, x, 0.005) for v in numbers_in(_str(o.get("value"))) for x in numbers_in(_shown))
+            and any(numbers_in(t) for t in lab_toks)
+        )
+        if in_label:
+            # the estimate is the label's number ("5,000 mph" / "to 6 mph" over "touched down at about 6"):
+            # the qualifier goes there, not on the value the speaker said plainly
+            k = next(i for i, t in enumerate(lab_toks) if numbers_in(t))
+            old = " ".join(lab_toks)
+            lab_toks.insert(k, q if k else q.capitalize())
+            o["label"] = " ".join(lab_toks)
+            notes.append(f'{where}: stat label {old!r} -> {o["label"]!r}: kept the speaker\'s qualifier ("{phrase}")')
+            continue
         if o["type"] == "stat":
             old = _str(o.get("value"))
             compact = re.sub(r"\s*percent\b", "%", old, flags=re.I)

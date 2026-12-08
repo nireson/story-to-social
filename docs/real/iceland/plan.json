@@ -1,0 +1,348 @@
+{
+  "source": "llm",
+  "angles": [
+    {
+      "id": "a1",
+      "title": "The South Pole Target",
+      "why": "Pivots from general lunar resemblance to the specific NEW objective: preparing for the south pole, adding a sense of 'identity' and scale missing from the story."
+    },
+    {
+      "id": "a2",
+      "title": "The Science Mission",
+      "why": "Focuses on the NEW aspect of 'science questions' and specific rock forms, distinguishing itself from the story's general mention of 'transformational science'. It uses the unique comparison of rock sizes."
+    }
+  ],
+  "cuts": [
+    {
+      "schema": "s2s-cut/1",
+      "id": "a1-30",
+      "angle": "a1",
+      "title": "The South Pole Target",
+      "why": "Pivots from general lunar resemblance to the specific new objective: preparing for the south pole, adding a sense of 'identity' and scale missing from the story.",
+      "target_s": 30,
+      "mode": "soundbite",
+      "format": "presenter",
+      "estimate_s": 24.0,
+      "beats": [
+        {
+          "type": "sot",
+          "role": "hook",
+          "units": [
+            "u009"
+          ],
+          "w0": 129,
+          "w1": 151,
+          "text": "This is just a really wonderful place to learn about processes that shape the moon and to really understand what it feels like",
+          "speaker": null,
+          "dur": 5.64,
+          "src_start": 62.178
+        },
+        {
+          "type": "sot",
+          "role": "context",
+          "units": [
+            "u001"
+          ],
+          "w0": 0,
+          "w1": 5,
+          "text": "Iceland is a really wonderful place.",
+          "speaker": null,
+          "dur": 2.47,
+          "src_start": 18.526
+        },
+        {
+          "type": "sot",
+          "role": "evidence",
+          "units": [
+            "u005"
+          ],
+          "w0": 70,
+          "w1": 86,
+          "text": "Specifically for the moon, we have features here in Iceland that are geologically relevant to the moon.",
+          "speaker": null,
+          "dur": 5.22,
+          "src_start": 44.494
+        },
+        {
+          "type": "sot",
+          "role": "context",
+          "units": [
+            "u003"
+          ],
+          "w0": 28,
+          "w1": 52,
+          "text": "We'll make observations from orbit, and we have a whole new set of science questions that we hope that Artemis astronauts will help us answer.",
+          "speaker": null,
+          "dur": 6.51,
+          "src_start": 28.011
+        },
+        {
+          "type": "sot",
+          "role": "payoff",
+          "units": [
+            "u006"
+          ],
+          "w0": 87,
+          "w1": 99,
+          "text": "and also just have a sense of scale and a sense of identity.",
+          "speaker": null,
+          "dur": 4.12,
+          "src_start": 49.666
+        }
+      ],
+      "overlays": [
+        {
+          "type": "subject",
+          "beat": 0,
+          "text": "Artemis II South Pole Prep",
+          "sources": [
+            "u002"
+          ]
+        }
+      ],
+      "social": {
+        "caption": "Why Iceland? It’s a stand-in for the lunar south pole.",
+        "hashtags": [
+          "#Artemis",
+          "#Space",
+          "#Science"
+        ],
+        "title_options": [
+          "South Pole Prep",
+          "Why Iceland?",
+          "Lunar Analog"
+        ],
+        "cover_text": ""
+      }
+    },
+    {
+      "schema": "s2s-cut/1",
+      "id": "a2-30",
+      "angle": "a2",
+      "title": "The Science Mission",
+      "why": "Focuses on the new aspect of 'science questions' and specific rock forms, distinguishing itself from the story's general mention of 'transformational science'. It uses the unique comparison of rock sizes.",
+      "target_s": 30,
+      "mode": "soundbite",
+      "format": "presenter",
+      "estimate_s": 22.8,
+      "beats": [
+        {
+          "type": "sot",
+          "role": "hook",
+          "units": [
+            "u003"
+          ],
+          "w0": 28,
+          "w1": 52,
+          "text": "We'll make observations from orbit, and we have a whole new set of science questions that we hope that Artemis astronauts will help us answer.",
+          "speaker": null,
+          "dur": 6.51,
+          "src_start": 28.011
+        },
+        {
+          "type": "sot",
+          "role": "context",
+          "units": [
+            "u021"
+          ],
+          "w0": 296,
+          "w1": 310,
+          "text": "and there are three big pillars of why we are going back to the moon.",
+          "speaker": null,
+          "dur": 3.37,
+          "src_start": 134.134
+        },
+        {
+          "type": "sot",
+          "role": "evidence",
+          "units": [
+            "u026"
+          ],
+          "w0": 380,
+          "w1": 402,
+          "text": "can everybody start to see maybe softball sized like It’s a fantastic place here in Iceland to be able to train geology.",
+          "speaker": null,
+          "dur": 6.81,
+          "src_start": 160.34
+        },
+        {
+          "type": "sot",
+          "role": "payoff",
+          "units": [
+            "u022"
+          ],
+          "w0": 311,
+          "w1": 326,
+          "text": "inspiration, national posture and science and that science is the part that I'm most excited about.",
+          "speaker": null,
+          "dur": 6.13,
+          "src_start": 137.504
+        }
+      ],
+      "overlays": [
+        {
+          "type": "subject",
+          "beat": 0,
+          "text": "Field Geology Training",
+          "sources": [
+            "u021"
+          ]
+        }
+      ],
+      "social": {
+        "caption": "Testing the science of the south pole. #MoonMission",
+        "hashtags": [
+          "#Artemis",
+          "#Geology",
+          "#Science"
+        ],
+        "title_options": [
+          "Field Geology",
+          "Rock Samples",
+          "Science Goals"
+        ],
+        "cover_text": ""
+      }
+    }
+  ],
+  "warnings": [],
+  "raw": {
+    "angles": [
+      {
+        "id": "a1",
+        "title": "The South Pole Target",
+        "why": "Pivots from general lunar resemblance to the specific NEW objective: preparing for the south pole, adding a sense of 'identity' and scale missing from the story.",
+        "cuts": [
+          {
+            "target_s": 30,
+            "mode": "soundbite",
+            "beats": [
+              {
+                "type": "sot",
+                "role": "hook",
+                "units": [
+                  "u009"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "context",
+                "units": [
+                  "u001"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "evidence",
+                "units": [
+                  "u005"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "context",
+                "units": [
+                  "u003"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "payoff",
+                "units": [
+                  "u006"
+                ]
+              }
+            ],
+            "overlays": [
+              {
+                "type": "subject",
+                "beat": 0,
+                "text": "Artemis II South Pole Prep",
+                "sources": [
+                  "u002"
+                ]
+              }
+            ],
+            "social": {
+              "caption": "Why Iceland? It’s a stand-in for the lunar south pole. #Artemis",
+              "hashtags": [
+                "#Artemis",
+                "#Space",
+                "#Science"
+              ],
+              "title_options": [
+                "South Pole Prep",
+                "Why Iceland?",
+                "Lunar Analog"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "a2",
+        "title": "The Science Mission",
+        "why": "Focuses on the NEW aspect of 'science questions' and specific rock forms, distinguishing itself from the story's general mention of 'transformational science'. It uses the unique comparison of rock sizes.",
+        "cuts": [
+          {
+            "target_s": 30,
+            "mode": "soundbite",
+            "beats": [
+              {
+                "type": "sot",
+                "role": "hook",
+                "units": [
+                  "u003"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "context",
+                "units": [
+                  "u021"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "evidence",
+                "units": [
+                  "u026"
+                ]
+              },
+              {
+                "type": "sot",
+                "role": "payoff",
+                "units": [
+                  "u022"
+                ]
+              }
+            ],
+            "overlays": [
+              {
+                "type": "subject",
+                "beat": 0,
+                "text": "Field Geology Training",
+                "sources": [
+                  "u021"
+                ]
+              }
+            ],
+            "social": {
+              "caption": "Testing the science of the south pole. #MoonMission",
+              "hashtags": [
+                "#Artemis",
+                "#Geology",
+                "#Science"
+              ],
+              "title_options": [
+                "Field Geology",
+                "Rock Samples",
+                "Science Goals"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

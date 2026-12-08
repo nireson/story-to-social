@@ -1,0 +1,91 @@
+{
+  "schema": "edit-plan/1",
+  "cut": "a2-30",
+  "title": "The Speed Drop",
+  "aspect": "9x16",
+  "width": 1080,
+  "height": 1920,
+  "fps": "30/1",
+  "duration": 31.3,
+  "clips": [
+    {
+      "beat": 0,
+      "kind": "sot",
+      "record_in": 0.0,
+      "record_out": 5.2,
+      "source": "im1.mp4",
+      "source_in": 23.616,
+      "source_out": 28.816,
+      "audio": "source"
+    },
+    {
+      "beat": 1,
+      "kind": "sot",
+      "record_in": 5.2,
+      "record_out": 16.466666666666665,
+      "source": "im1.mp4",
+      "source_in": 37.179,
+      "source_out": 48.446,
+      "audio": "source"
+    },
+    {
+      "beat": 2,
+      "kind": "sot",
+      "record_in": 16.466666666666665,
+      "record_out": 23.166666666666668,
+      "source": "im1.mp4",
+      "source_in": 120.693,
+      "source_out": 127.393,
+      "audio": "source"
+    },
+    {
+      "beat": 2,
+      "kind": "sot",
+      "record_in": 23.166666666666668,
+      "record_out": 28.8,
+      "source": "im1.mp4",
+      "source_in": 128.02,
+      "source_out": 133.653,
+      "audio": "source"
+    }
+  ],
+  "graphics": [
+    {
+      "type": "lower_third",
+      "text": null,
+      "value": null,
+      "label": null,
+      "speaker": "S0",
+      "t0": 0.35,
+      "t1": 3.55
+    },
+    {
+      "type": "subject",
+      "text": "Landing Speeds",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 3.7,
+      "t1": 5.8
+    },
+    {
+      "type": "end_card",
+      "text": "NASA Tech Contributes to Soft Moon Landing, Agency Science Underway",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 28.8,
+      "t1": 31.3
+    },
+    {
+      "type": "badge",
+      "text": "Video: NASA",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.0,
+      "t1": 31.3
+    }
+  ],
+  "captions": "a2-30_9x16.srt"
+}

@@ -81,3 +81,25 @@ def test_hook_that_leans_on_a_gesture_gets_a_note(cfg: dict) -> None:
     cut = {"id": "a1-20", "mode": "soundbite", "estimate_s": 3, "beats": [_sot(ctx, 0, 6)], "overlays": []}
     review_cuts([cut], ctx)
     assert any("shows rather than says" in i["problem"] for i in cut["editorial"]["issues"])
+
+
+def test_bite_cut_short_before_a_pointing_back_next_bite_is_held(cfg: dict) -> None:
+    # real IM-1 case (qwen3.5:9b plan): the hook stopped at "and we came down," and the next bite opened "That
+    # is walking speed", so the cut said 5,000 mph was walking speed. The rules only warned; now they hold
+    text = (
+        "We were traveling 5,000 miles per hour, and we came down, and touched down at about 6 miles per hour. "
+        "That is walking speed, so that is kind of, just an interesting metric for you."
+    )
+    ctx = _ctx(cfg, text)
+    ws = [w["text"] for w in ctx.words]
+    down, that = ws.index("down,"), ws.index("That")
+    nxt = _sot(ctx, that, len(ws) - 1) | {"role": "evidence"}
+    cut = {"id": "a2-30", "mode": "soundbite", "estimate_s": 9, "beats": [_sot(ctx, 0, down), nxt], "overlays": []}
+    review_cuts([cut], ctx)
+    ed = cut["editorial"]
+    assert ed["status"] == "blocked"
+    assert any("points back" in i["problem"] and i["severity"] == "block" for i in ed["issues"])
+    # the editor's fix: the hook runs to the end of the speaker's sentence
+    cut["beats"][0] = _sot(ctx, 0, that - 1)
+    review_cuts([cut], ctx)
+    assert not any("points back" in i["problem"] for i in cut["editorial"]["issues"])

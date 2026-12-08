@@ -207,6 +207,10 @@ class ReplayProvider:
     def __init__(self, replies: dict[str, Any]):
         self.replies = replies
         self.pos: dict[str, int] = {}
+        # a replay recorded from a live run names the model that wrote it ("of ollama qwen3.5:9b"), so the
+        # review page can say who wrote the titles and cards rather than just "replayed"
+        rec = (replies.get("_recorded") or {}).get("planner_model") if isinstance(replies, dict) else None
+        self.model = f"of {rec}" if rec else ""
 
     @classmethod
     def from_file(cls, path: str | Path) -> ReplayProvider:

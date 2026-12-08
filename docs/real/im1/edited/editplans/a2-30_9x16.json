@@ -1,0 +1,100 @@
+{
+  "schema": "edit-plan/1",
+  "cut": "a2-30",
+  "title": "The Speed Drop",
+  "aspect": "9x16",
+  "width": 1080,
+  "height": 1920,
+  "fps": "30/1",
+  "duration": 39.667,
+  "clips": [
+    {
+      "beat": 0,
+      "kind": "sot",
+      "record_in": 0.0,
+      "record_out": 13.566666666666666,
+      "source": "im1.mp4",
+      "source_in": 23.616,
+      "source_out": 37.183,
+      "audio": "source"
+    },
+    {
+      "beat": 1,
+      "kind": "sot",
+      "record_in": 13.566666666666666,
+      "record_out": 24.833333333333332,
+      "source": "im1.mp4",
+      "source_in": 37.179,
+      "source_out": 48.446,
+      "audio": "source"
+    },
+    {
+      "beat": 2,
+      "kind": "sot",
+      "record_in": 24.833333333333332,
+      "record_out": 31.533333333333335,
+      "source": "im1.mp4",
+      "source_in": 120.693,
+      "source_out": 127.393,
+      "audio": "source"
+    },
+    {
+      "beat": 2,
+      "kind": "sot",
+      "record_in": 31.533333333333335,
+      "record_out": 37.166666666666664,
+      "source": "im1.mp4",
+      "source_in": 128.02,
+      "source_out": 133.653,
+      "audio": "source"
+    }
+  ],
+  "graphics": [
+    {
+      "type": "lower_third",
+      "text": null,
+      "value": null,
+      "label": null,
+      "speaker": "S0",
+      "t0": 0.35,
+      "t1": 3.55
+    },
+    {
+      "type": "subject",
+      "text": "Landing Speeds",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 3.7,
+      "t1": 6.5
+    },
+    {
+      "type": "stat",
+      "text": null,
+      "value": "5,000 mph",
+      "label": "to about 6 mph",
+      "speaker": null,
+      "t0": 6.65,
+      "t1": 9.25
+    },
+    {
+      "type": "end_card",
+      "text": "NASA Tech Contributes to Soft Moon Landing, Agency Science Underway",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 37.167,
+      "t1": 39.667
+    },
+    {
+      "type": "badge",
+      "text": "Video: NASA",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.0,
+      "t1": 39.667
+    }
+  ],
+  "captions": "a2-30_9x16.srt"
+}

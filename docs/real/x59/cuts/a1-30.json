@@ -1,0 +1,136 @@
+{
+  "schema": "s2s-cut/1",
+  "id": "a1-30",
+  "angle": "a1",
+  "title": "Proving a Doubted Concept",
+  "why": "Focuses on the new detail that the team had to prove a concept people doubted, contrasting with the story's claim of an easy triumph. Adds the pilot's perspective on the team trusting him despite doubts.",
+  "target_s": 30,
+  "mode": "soundbite",
+  "format": "presenter",
+  "estimate_s": 25.3,
+  "beats": [
+    {
+      "type": "sot",
+      "role": "hook",
+      "units": [
+        "u009"
+      ],
+      "w0": 131,
+      "w1": 144,
+      "text": "To go prove a concept that at one point people doubted could be done.",
+      "speaker": null,
+      "dur": 5.54,
+      "src_start": 50.717
+    },
+    {
+      "type": "sot",
+      "role": "context",
+      "units": [
+        "u011",
+        "u012"
+      ],
+      "w0": 147,
+      "w1": 184,
+      "text": "I never would have guessed when I was 16 years old and I wanted to be a test pilot, that I'd ever have the opportunity to do a first flight, let alone a first flight on an X-plane.",
+      "speaker": null,
+      "dur": 10.2,
+      "src_start": 57.524
+    },
+    {
+      "type": "sot",
+      "role": "evidence",
+      "units": [
+        "u003"
+      ],
+      "w0": 50,
+      "w1": 62,
+      "text": "I wasn't worried about anything because I knew the team had my back.",
+      "speaker": null,
+      "dur": 4.49,
+      "src_start": 16.616
+    },
+    {
+      "type": "sot",
+      "role": "payoff",
+      "units": [
+        "u007"
+      ],
+      "w0": 101,
+      "w1": 111,
+      "text": "It's a tremendous accomplishment for all of us associated with X-59.",
+      "speaker": null,
+      "dur": 5.09,
+      "src_start": 36.97
+    }
+  ],
+  "overlays": [
+    {
+      "type": "subject",
+      "beat": 0,
+      "text": "X-59 Proves Doubted Concept",
+      "sources": [
+        "u007"
+      ]
+    }
+  ],
+  "social": {
+    "caption": "They doubted it. We proved them wrong.",
+    "hashtags": [
+      "#X59",
+      "#NASA",
+      "#FirstFlight"
+    ],
+    "title_options": [
+      "They Doubt It?",
+      "16-Year-Old Dream Comes True",
+      "Proving a Doubted Concept"
+    ],
+    "cover_text": ""
+  },
+  "plan_notes": [
+    "cut a1-30 overlay 1: lower third names 'S0' but beat 2 is None speaking (graphic dropped)"
+  ],
+  "editorial": {
+    "status": "warn",
+    "issues": [
+      {
+        "severity": "warn",
+        "kind": "meaning",
+        "beat": 2,
+        "problem": "soundbite starts mid-sentence (after \"when it came to game day,\")",
+        "fix": "check the bite still says what the speaker meant",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "meaning",
+        "beat": 2,
+        "problem": "soundbite from 0:16.6 plays after later material (0:57.5); confirm the juxtaposition doesn't imply a link the speaker didn't make",
+        "fix": "",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "fact",
+        "beat": null,
+        "problem": "title option says 'True', which neither the speaker nor the story says: \"16-Year-Old Dream Comes True\"",
+        "fix": "describe what the speaker said, in their terms",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "fact",
+        "beat": null,
+        "problem": "the post caption \"They doubted it. We proved them wrong.\" may say more than the speaker did in this cut: We proved them wrong",
+        "fix": "match the card to the speaker's words",
+        "by": "model",
+        "card": "They doubted it. We proved them wrong."
+      }
+    ],
+    "approved": false,
+    "approved_by": null,
+    "approved_at": null,
+    "approved_fp": null,
+    "approval_note": null
+  }
+}

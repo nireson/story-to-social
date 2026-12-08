@@ -158,3 +158,18 @@ def test_render_rejects_an_unknown_cut(tmp_path: Path) -> None:
     (job / "job.json").write_text('{"name": "job"}')
     (job / "cuts" / "a1-20.json").write_text("{}")
     assert main(["render", str(job), "--cuts", "nope"]) == 2
+
+
+def test_qualifier_goes_on_the_number_that_was_an_estimate(cfg: dict) -> None:
+    # real IM-1 stat card: "5,000 mph / to 6 mph" over "traveling 5,000 miles per hour ... touched down at about
+    # 6 miles per hour". The estimate is the 6, so "about" belongs in the label, not as "~5,000 mph"
+    from story_to_social.planner import Ctx
+    from story_to_social.units import build_units, mark_words
+
+    words = mark_words(
+        words_from("We were traveling 5,000 miles per hour, and touched down at about 6 miles per hour.", "S0")
+    )
+    ctx = Ctx(words, build_units(words, cfg), None, None, cfg)
+    ovs = [{"type": "stat", "value": "5,000 mph", "label": "to 6 mph", "sources": [ctx.units[0]["id"]]}]
+    keep_qualifiers(ovs, ctx, "cut a2-30")
+    assert ovs[0]["value"] == "5,000 mph" and ovs[0]["label"] == "to about 6 mph"

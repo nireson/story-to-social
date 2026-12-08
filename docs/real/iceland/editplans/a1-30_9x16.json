@@ -1,0 +1,92 @@
+{
+  "schema": "edit-plan/1",
+  "cut": "a1-30",
+  "title": "The South Pole Target",
+  "aspect": "9x16",
+  "width": 1080,
+  "height": 1920,
+  "fps": "30/1",
+  "duration": 26.467,
+  "clips": [
+    {
+      "beat": 0,
+      "kind": "sot",
+      "record_in": 0.0,
+      "record_out": 5.633333333333334,
+      "source": "iceland.mp4",
+      "source_in": 62.178,
+      "source_out": 67.811,
+      "audio": "source"
+    },
+    {
+      "beat": 1,
+      "kind": "sot",
+      "record_in": 5.633333333333334,
+      "record_out": 8.1,
+      "source": "iceland.mp4",
+      "source_in": 18.466,
+      "source_out": 20.933,
+      "audio": "source"
+    },
+    {
+      "beat": 2,
+      "kind": "sot",
+      "record_in": 8.1,
+      "record_out": 13.333333333333334,
+      "source": "iceland.mp4",
+      "source_in": 44.434,
+      "source_out": 49.667,
+      "audio": "source"
+    },
+    {
+      "beat": 3,
+      "kind": "sot",
+      "record_in": 13.333333333333334,
+      "record_out": 19.833333333333332,
+      "source": "iceland.mp4",
+      "source_in": 28.011,
+      "source_out": 34.511,
+      "audio": "source"
+    },
+    {
+      "beat": 4,
+      "kind": "sot",
+      "record_in": 19.833333333333332,
+      "record_out": 23.966666666666665,
+      "source": "iceland.mp4",
+      "source_in": 49.666,
+      "source_out": 53.799,
+      "audio": "source"
+    }
+  ],
+  "graphics": [
+    {
+      "type": "subject",
+      "text": "Artemis II South Pole Prep",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.5,
+      "t1": 3.3
+    },
+    {
+      "type": "end_card",
+      "text": "NASA's Artemis II Crew Uses Iceland Terrain for Lunar Training",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 23.967,
+      "t1": 26.467
+    },
+    {
+      "type": "badge",
+      "text": "Video: NASA",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.0,
+      "t1": 26.467
+    }
+  ],
+  "captions": "a1-30_9x16.srt"
+}

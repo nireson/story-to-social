@@ -33,3 +33,6 @@ jobs/
 inputs/
 # small excerpts of public-domain agency captions, used as test fixtures
 !tests/fixtures/real/*.srt
+
+# committed job output from the real NASA sources (re-timed NASA caption text)
+!docs/real/**/*.srt
