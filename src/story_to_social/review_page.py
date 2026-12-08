@@ -35,6 +35,7 @@ GRAPHIC_NAMES = {
     "subject": "Subject tag",
     "label": "Section label",
     "context": "Context card",
+    "end_card": "End card",
 }
 STATUS_TEXT = {
     "ok": "Ready",
@@ -65,10 +66,12 @@ font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap
 .pill.neutral{background:#ecebe6;color:var(--muted)}
 .banner{margin:18px 0 0;padding:12px 16px;border-radius:10px;background:#fde4e1;color:#7a1a12;font-size:14px;
 border-left:5px solid var(--block)}
-.gap{margin:18px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.gap div{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px}
+.gap{margin:18px 0 0;display:grid;grid-template-columns:1.6fr 1fr;gap:14px}
+.gap>div{background:var(--bg);border-radius:10px;padding:12px 16px;font-size:14px}
 .gap h3{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.gap .big{font:700 22px/1.2 Georgia,serif}
+.gap .big{font:700 40px/1.1 Georgia,serif;color:var(--accent);font-variant-numeric:lining-nums}
+.gap .lead{font:600 17px/1.35 Georgia,serif}
+.gap .small{color:var(--muted);font-size:13.5px}
 h2.sec{font:700 13px/1 -apple-system,sans-serif;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);
 margin:36px 0 12px}
 .cut{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.04);
@@ -95,8 +98,26 @@ border-left:4px solid #d39b00}
 .issue .fix{margin-top:4px}.issue .fix b{font-weight:600}
 .issue .note{color:var(--muted);font-size:12.5px;margin-top:4px}
 .approve{margin:0 0 14px;font-size:13px;color:var(--muted)}
-.approve code{display:block;margin-top:4px;background:#1b1b1d;color:#f4f3ef;border-radius:8px;padding:9px 12px;
-font:12.5px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
+.approve{position:relative}
+.approve code.cmd{display:block;margin-top:4px;background:#1b1b1d;color:#f4f3ef;border-radius:8px;
+padding:9px 70px 9px 12px;font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.approve .copy{top:auto;bottom:8px;right:8px;background:#2c2c30;color:#f4f3ef;border-color:#444}
+.pill.len.off{background:#fbf0d5;color:var(--warn)}
+.pill.len{text-transform:none;letter-spacing:0}
+.issue .hd a{color:inherit}
+tr:target td{background:#fff6d6}
+.bar{margin:16px 0 0}
+.bar .row{display:flex;align-items:center;gap:10px;margin:3px 0}
+.bar .lab{flex:0 0 92px;font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;
+text-overflow:ellipsis}
+.bar .track{flex:1;display:flex;height:16px;border-radius:4px;overflow:hidden;background:#ecebe6;min-width:0}
+.bar .seg{height:100%;border-right:1px solid #fff}
+.bar .seg.new{background:#3f9b5a}.bar .seg.partial{background:#d9a520}
+.bar .seg.covered,.bar .seg.quoted{background:#9a9aa2}
+.bar .seg.question{background:#c9c6e0}.bar .seg.minor,.bar .seg.na{background:#dcdad3}
+.bar .seg.use{background:var(--accent)}.bar .seg.gap0{background:transparent}
+.bar .key{font-size:12px;color:var(--muted);margin:6px 0 0 102px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.bar .key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .approved-note{background:#e0e9fd;color:#173a8a;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:14px}
 .tbl{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -135,7 +156,8 @@ footer{margin:40px 0 0;color:var(--muted);font-size:12.5px;text-align:center}
 @media (max-width:760px){
 .wrap{padding:0 0 40px}header.top{border-radius:0;padding:18px 16px}h1{font-size:24px}
 .gap{grid-template-columns:1fr}
-.cut{flex-direction:column;border-radius:0;padding:16px;gap:14px}
+.cut{flex-direction:column;align-items:stretch;border-radius:0;padding:16px;gap:14px}
+.body{width:100%}.bar .lab{flex-basis:60px}.bar .key{margin-left:70px}
 .player{flex:none;max-width:320px;width:100%;margin:0 auto}
 .compare{border-radius:0;padding:16px}.compare .cols{grid-template-columns:1fr}
 h2.sec{margin-left:16px}
@@ -144,7 +166,7 @@ h2.sec{margin-left:16px}
 
 JS = """
 document.querySelectorAll('button.copy').forEach(function(b){b.addEventListener('click',function(){
-var t=document.getElementById(b.dataset.for).innerText;navigator.clipboard.writeText(t).then(function(){
+var t=document.getElementById(b.dataset.for).innerText.trim();navigator.clipboard.writeText(t).then(function(){
 b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)})})});
 """
 
@@ -199,6 +221,8 @@ def _graphics(c: dict, rendered: list[dict] | None, brand: dict) -> str:
         shown = {(g["type"], g.get("beat"), _graphic_text(g, brand)) for g in rendered}
         for g in rendered:
             auto = " <span class=t>(added: every named speaker gets an ID)</span>" if g.get("auto") else ""
+            if g.get("moved"):
+                auto += " <span class=t>(moved to the speaker's next bite: no room after the title card)</span>"
             items.append(
                 f"<li><b>{E(GRAPHIC_NAMES.get(g['type'], g['type']))}</b> "
                 f"<span class=t>{tc(g['t0'])}&ndash;{tc(g['t1'])}</span> &middot; "
@@ -216,23 +240,56 @@ def _graphics(c: dict, rendered: list[dict] | None, brand: dict) -> str:
         for o in planned:
             items.append(
                 f"<li><b>{E(GRAPHIC_NAMES.get(o['type'], o['type']))}</b> "
-                f"<span class=t>(planned, beat {o.get('beat', 0)})</span> &middot; {E(_graphic_text(o, brand))}</li>"
+                f"<span class=t>(planned, {beat_label(c, o.get('beat', 0))})</span> &middot; "
+                f"{E(_graphic_text(o, brand))}</li>"
             )
     return "<div class=gfx><b>Graphics</b><ul>" + "".join(items) + "</ul></div>"
+
+
+def beat_label(c: dict, b: Any) -> str:
+    """Findings store 0-based beat indexes; editors see the 1-based row number and the beat's role."""
+    try:
+        k = int(b)
+    except (TypeError, ValueError):
+        return ""
+    beats = c.get("beats") or []
+    role = beats[k]["role"] if 0 <= k < len(beats) else ""
+    return f"beat {k + 1}" + (f" ({role})" if role else "")
 
 
 def _issues(c: dict) -> str:
     out = []
     for i in (c.get("editorial") or {}).get("issues") or []:
         sev = i.get("severity", "warn")
-        who = {"rules": "rule check", "model": "model review", "system": "system"}.get(i.get("by", ""), i.get("by", ""))
-        beat = f" &middot; beat {i['beat']}" if i.get("beat") is not None else ""
+        who = {"rules": "rule check", "model": "model review", "system": "after render"}.get(
+            i.get("by", ""), i.get("by", "")
+        )
+        bl = beat_label(c, i.get("beat"))
+        beat = f" &middot; <a href='#beat-{E(c['id'])}-{int(i['beat']) + 1}'>{E(bl)}</a>" if bl else ""
         hd = f"{'Hold' if sev == 'block' else 'Check'} &middot; {E(i.get('kind', ''))}{beat} &middot; {E(who)}"
         fix = f"<div class=fix><b>Fix:</b> {E(i['fix'])}</div>" if i.get("fix") else ""
         note = f"<div class=note>{E(i['note'])}</div>" if i.get("note") else ""
         prob = i["problem"][:1].upper() + i["problem"][1:]
         out.append(f"<div class='issue {E(sev)}'><div class=hd>{hd}</div>{E(prob)}{fix}{note}</div>")
     return "".join(out)
+
+
+def _length(c: dict, main: dict | None, tol: float = 0.25) -> str:
+    """'23.7 s · target 20 s (15-25)', amber when outside the allowed range."""
+    main = main or {}
+    secs = float(main.get("speech_s") or c.get("estimate_s") or 0)
+    tgt = float(c.get("target_s") or 0)
+    lo, hi = tgt * (1 - tol), tgt * (1 + tol)
+    off = bool(tgt) and not lo - 0.05 <= secs <= hi + 0.05
+    tip = f" title='outside the allowed {lo:.0f}-{hi:.0f} s'" if off else ""
+    end = ""
+    card = next((g for g in main.get("graphics") or [] if g["type"] == "end_card"), None)
+    if card:
+        end = f" + {card['t1'] - card['t0']:.1f} s end card"
+    return (
+        f"<span class='pill neutral len{' off' if off else ''}'{tip}>{secs:.1f} s &middot; target {tgt:.0f} s "
+        f"({lo:.0f}&ndash;{hi:.0f}){E(end)}</span>"
+    )
 
 
 def _beats(c: dict, nov_units: dict) -> str:
@@ -250,7 +307,8 @@ def _beats(c: dict, nov_units: dict) -> str:
             srcs = " ".join(f"<a class=uref href='#{E(s)}'>{E(s)}</a>" for s in b.get("sources", []))
             what = f"<b>VO</b> <q>{E(b['text'])}</q><div class=who>reporter, to record &middot; cites {srcs}</div>"
         rows.append(
-            f"<tr><td class=n>{bi + 1}</td><td class=n><span class=role>{E(b['role'])}</span></td><td>{what}</td></tr>"
+            f"<tr id='beat-{E(c['id'])}-{bi + 1}'><td class=n>{bi + 1}</td><td class=n>"
+            f"<span class=role>{E(b['role'])}</span></td><td>{what}</td></tr>"
         )
     return (
         "<div class=tbl><table><tr><th>#</th><th>Beat</th><th>What plays</th></tr>" + "".join(rows) + "</table></div>"
@@ -299,8 +357,8 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
     body = [
         f"<h3><span class=cid>{E(c['id'])}</span>{E(c.get('title') or '')}</h3>",
         f"<div class=summary style='margin:0 0 10px'><span class='pill {E(st)}'>{E(STATUS_TEXT.get(st, st))}</span>"
-        f"<span class='pill neutral'>{E(c.get('mode', ''))} &middot; {c.get('estimate_s', 0):.0f}s of "
-        f"{c.get('target_s', '')}s</span></div>",
+        f"<span class='pill neutral'>{E(c.get('mode', '').replace('_', ' '))}</span>"
+        f"{_length(c, main, float(job.get('tolerance') or 0.25))}</div>",
         f"<p class=why>{_refs(c.get('why') or '')}</p>",
     ]
     if ed.get("approved"):
@@ -311,11 +369,15 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
         )
     body.append(_issues(c))
     if held(c):
+        jp = job.get("path") or job["name"]
+        q = f"'{jp}'" if re.search(r"[^\w./-]", jp) else jp
         body.append(
             "<div class=approve>After fixing the cut (edit <code style='display:inline;padding:1px 5px'>cuts/"
-            f"{E(c['id'])}.json</code>, then <i>s2s recheck</i>) or deciding it is fine as is:"
-            f'<code>s2s approve {E(job["name"])} {E(c["id"])} --by "Your name" --note "why it can run"\n'
-            f"s2s render {E(job['name'])} --cuts {E(c['id'])}</code></div>"
+            f"{E(c['id'])}.json</code>, then <i>s2s recheck</i>) or deciding it is fine as is, from the folder "
+            f"you ran the job in:<code class=cmd id='appr-{E(c['id'])}'>"
+            f'uv run s2s approve {E(q)} {E(c["id"])} --by "Your name" --note "why it can run"\n'
+            f"uv run s2s render {E(q)} --cuts {E(c['id'])}</code>"
+            f"<button class=copy data-for='appr-{E(c['id'])}'>Copy</button></div>"
         )
     body.append(_beats(c, nov_units))
     rendered = main.get("graphics") if main else None
@@ -376,6 +438,45 @@ def _compare(units: list[dict], nov: dict, story: dict | None, used: dict[str, l
     )
 
 
+def _tape_bar(units: list[dict], nu: dict, cuts: list[dict], accent: str) -> str:
+    """The interview as one strip, coloured by what the story already had, with each cut's bites below."""
+    if not units:
+        return ""
+    t0, t1 = units[0]["start"], max(u["end"] for u in units)
+    span = max(0.1, t1 - t0)
+
+    def track(pick) -> str:
+        segs, at = [], t0
+        for u in units:
+            if u["start"] > at:
+                segs.append(f"<span class='seg gap0' style='width:{(u['start'] - at) / span * 100:.2f}%'></span>")
+            cls = pick(u)
+            w = (u["end"] - u["start"]) / span * 100
+            segs.append(f"<span class='seg {cls}' style='width:{w:.2f}%' title='{E(u['id'])}'></span>")
+            at = u["end"]
+        return "<span class=track>" + "".join(segs) + "</span>"
+
+    rows = [
+        "<div class=row><span class=lab>Interview</span>"
+        + track(lambda u: {"n/a": "na"}.get(lab := (nu.get(u["id"]) or {}).get("label", "n/a"), lab))
+        + "</div>"
+    ]
+    for c in cuts:
+        ids = {x for b in c["beats"] if b["type"] == "sot" for x in b.get("units", [])}
+        rows.append(
+            f"<div class=row><span class=lab>{E(c['id'])}</span>"
+            + track(lambda u, ids=ids: "use" if u["id"] in ids else "gap0")
+            + "</div>"
+        )
+    key = (
+        "<div class=key><span><i style='background:#3f9b5a'></i>not in the story</span>"
+        "<span><i style='background:#d9a520'></i>partly</span><span><i style='background:#9a9aa2'></i>"
+        "quoted or covered</span><span><i style='background:#c9c6e0'></i>reporter</span>"
+        f"<span><i style='background:{E(accent)}'></i>used in a cut</span></div>"
+    )
+    return "<div class=bar>" + "".join(rows) + key + "</div>"
+
+
 def render_page(
     job: dict[str, Any],
     cuts: list[dict],
@@ -410,7 +511,7 @@ def render_page(
         f"Planner <b>{E(planner)}</b>",
     ]
     if job.get("run_seconds"):
-        meta.append(f"Run time <b>{job['run_seconds']:.0f}s</b>")
+        meta.append(f"Pipeline time <b>{job['run_seconds']:.0f} s</b>")
     summary = [f"<span class='pill neutral'>{len(cuts)} cut{'s' if len(cuts) != 1 else ''}</span>"]
     if n_ready:
         summary.append(f"<span class='pill ok'>{n_ready} ready</span>")
@@ -438,13 +539,16 @@ def render_page(
         cov = [u for u in answers if nu[u["id"]]["label"] in ("covered", "quoted")]
         secs = sum(u.get("dur_tight", u.get("dur", 0)) for u in new)
         n_sent = len([s for s in (story or {}).get("sentences", []) if not s.get("headline")])
+        used_by_story = len(cov) + len(part)
+        bits = [f"{n} {w}" for n, w in ((len(cov), "quoted or covered"), (len(part), "in part")) if n]
+        story_detail = (", ".join(bits) + f"; {n_sent} sentences in all.") if bits else f"{n_sent} sentences in all."
         head.append(
             "<div class=gap>"
-            f"<div><h3>What the story used</h3><span class=big>{len(cov) + len(part)}</span> of {len(answers)} "
-            f"interview answers ({len(cov)} covered or quoted, {len(part)} in part), across {n_sent} story "
-            "sentences</div>"
-            f"<div><h3>Only in the interview</h3><span class=big>{len(new)}</span> answers, about {secs:.0f}s of "
-            "tape the story didn't use. The cuts below lead with it.</div></div>"
+            f"<div><h3>Only in the interview</h3><span class=big>{secs:.0f}</span> "
+            "<span class=lead>seconds of tape the story didn't use</span>"
+            f"<div class=small>{len(new)} of {len(answers)} answers. The cuts below lead with them.</div></div>"
+            f"<div><h3>What the story used</h3><div class=lead>{used_by_story} of {len(answers)} answers</div>"
+            f"<div class=small>{story_detail}</div></div></div>" + _tape_bar(units, nu, cuts, accent)
         )
     head.append("</header>")
     body = ["<h2 class=sec>Cuts</h2>"]
