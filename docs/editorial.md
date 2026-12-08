@@ -22,13 +22,20 @@ cropped screenshot. `social_copy.md` and the review page mark it "do not post un
 - A title card whose wording drifts from its source: a fact-changing word the source doesn't use
   (*early, every, all, never, banned, cancelled, first, only...*). On other graphics this is a warning.
 - An estimate shown as a fact: the speaker says "about forty percent", the card says "40%". The card has to
-  keep the qualifier (*about, around, nearly, more than, up to...*) or attribute the figure.
+  keep the qualifier (*about, around, nearly, more than, up to...*) or attribute the figure. When a planned
+  stat or title card simply drops the qualifier, the planner puts it back in code ("About 40%") and notes it,
+  because small models do this on nearly every run. A title that overstates the estimate instead ("Most
+  riders have no car") is still a block, and the finding quotes what the speaker said.
+- A hook that can't stand alone: it opens on *Yes/No/Unless/Because/Which/And...* and the line it answers or
+  continues isn't right before it ("Yes, but only if the commissioners restore..." after a dropped "Is there
+  any way the hours come back?"). In the body of a cut the same thing is a warning.
 - Anything the standards-editor model marks `block` (meaning, fact, attribution, fairness, legal), provided
   the finding quotes the words at issue and those words are in the cut. A block with no matching quote, or
   one that reads like the model thinking aloud ("Wait, let me re-read..."), is shown as a warning instead.
   Small local models produce both; this keeps a rambling reviewer from holding a clean cut. A quoted block also
   has to point at something the tool wrote (a card, VO, post copy) or name a line the cut leaves out; a
-  speaker's own complete words quoted back are a warning.
+  speaker's own complete words quoted back are a warning, and so is a "block" whose text names no error (it
+  describes the line instead of saying what is wrong with it).
 - A reporter's question that plays after its own answer.
 
 ## Warnings (shown, not blocking)
@@ -38,6 +45,8 @@ starting with *but/however/unless*, the hook already being in the published stor
 soundbites, and the model review not running. Also:
 
 - a bite that opens on *But/So/And/That/It* when the line it leans on isn't in the cut;
+- an edit point that comes from caption (SRT/VTT) timing where no pause was found in the audio, so the cut may
+  clip a word;
 - a short answer right before a bite ("In kindergarten, yes.") that may set its scope and was left out;
 - a line the story already quotes, used in the body of a cut;
 - a cut whose length falls outside the allowed range for its target;

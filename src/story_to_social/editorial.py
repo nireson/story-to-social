@@ -294,7 +294,7 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
         card_stems = {stem(norm_token(x)) for x in text.split() if len(norm_token(x)) > 3}
         # judged per clause: "Nobody loses a job, but twelve staff lose shifts" has a negation, but not in the
         # clause a "Twelve staff lose shifts" card is about
-        clauses = [c for st in srcs for c in re.split(r"[,;]\s+(?=but\b)|;", st)]
+        clauses = [c for st in srcs for c in re.split(r"[,;]\s+but\b|;", st)]
         src_neg = any(
             any(_danger(t) for t in (norm_token(x) for x in cl.split()))
             and len(card_stems & {stem(norm_token(x)) for x in cl.split() if len(norm_token(x)) > 3})
