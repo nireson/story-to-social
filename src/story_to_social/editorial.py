@@ -275,7 +275,13 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
             )
         if m["rounded"]:
             add("warn", "fact", o.get("beat"), f"on-screen {o['type']} rounds {m['rounded']} from its source")
-        src_neg = any(any(_danger(t) for t in (norm_token(x) for x in st.split())) for st in srcs)
+        # only when the card is about the negated sentence (shares content words with it)
+        card_stems = {stem(norm_token(x)) for x in text.split() if len(norm_token(x)) > 3}
+        src_neg = any(
+            any(_danger(t) for t in (norm_token(x) for x in st.split()))
+            and len(card_stems & {stem(norm_token(x)) for x in st.split() if len(norm_token(x)) > 3}) >= 1
+            for st in srcs
+        )
         txt_neg = any(_danger(norm_token(x)) or norm_token(x) in ("only", "no") for x in text.split())
         if src_neg and not txt_neg and o["type"] in ("hook_text", "context", "label"):
             add(
@@ -322,7 +328,188 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
         lab = ((ctx.nov or {}).get("units", {}).get(cut["beats"][0]["units"][0]) or {}).get("label")
         if lab in ("covered", "quoted"):
             add("warn", "fairness", 0, "the hook is already in the published story (not new to readers)")
+    if getattr(ctx, "index", None) is not None:
+        for sev, kind, bi, prob, fix in order_issues(cut, ctx):
+            add(sev, kind, bi, prob, fix)
+    tgt, tol = float(cut.get("target_s") or 0), float(ctx.cfg["plan"]["duration_tolerance"])
+    est = float(cut.get("estimate_s") or 0)
+    if tgt and est and not tgt * (1 - tol) <= est <= tgt * (1 + tol):
+        add(
+            "warn",
+            "length",
+            None,
+            f"the cut runs about {est:.0f} s against a {tgt:.0f} s target (allowed {tgt * (1 - tol):.0f}-"
+            f"{tgt * (1 + tol):.0f} s)",
+            "add or trim a bite, or render it as a different length",
+        )
+    for sev, kind, prob, fix in social_issues(cut, ctx):
+        add(sev, kind, None, prob, fix)
     return issues
+
+
+_REPLYISH = {
+    "yes",
+    "no",
+    "yeah",
+    "yep",
+    "nope",
+    "not",
+    "yet",
+    "honestly",
+    "well",
+    "um",
+    "uh",
+    "absolutely",
+    "definitely",
+    "sure",
+    "right",
+    "okay",
+    "ok",
+    "i",
+    "think",
+    "so",
+    "it",
+    "is",
+    "that",
+    "thats",
+    "that's",
+    "correct",
+    "exactly",
+    "of",
+    "course",
+    "maybe",
+    "probably",
+    "really",
+    "oh",
+}
+_ANAPHORA = {"but", "so", "and", "that", "it", "this", "they", "which", "those", "these", "he", "she", "also"}
+MULTIPLIERS = re.compile(r"\b(doubl\w*|tripl\w*|quadrupl\w*|halv\w*|twice|\d+(?:\.\d+)?x)\b", re.I)
+
+
+def order_issues(cut: dict, ctx) -> list[tuple]:
+    """Problems in how bites are put together: a question after its own answer, a bite that leans on a line
+    the cut left out ("But it takes eight weeks..."), a short answer that set the scope of the bite after it
+    ("In kindergarten, yes." / "We expect classes of twenty-eight"), and lines the story already quoted."""
+    out: list[tuple] = []
+    beats = cut["beats"]
+    units = ctx.units
+    nov = (ctx.nov or {}).get("units", {})
+    used = {u for b in beats if b["type"] == "sot" for u in b.get("units", [])}
+    for bi, b in enumerate(beats):
+        if b["type"] != "sot" or not b.get("units"):
+            continue
+        k0 = ctx.index.get(b["units"][0])
+        if k0 is None:
+            continue
+        u0 = units[k0]
+        if u0.get("reporter"):
+            # the answers to this question run until the next reporter line
+            ans = set()
+            j = k0 + 1
+            while j < len(units) and not units[j].get("reporter"):
+                ans.add(units[j]["id"])
+                j += 1
+            early = [x for prev in beats[:bi] if prev["type"] == "sot" for x in prev.get("units", []) if x in ans]
+            if early:
+                out.append(
+                    (
+                        "block",
+                        "meaning",
+                        bi,
+                        f'the reporter\'s question "{u0["clean"]}" plays after its own answer ({early[0]})',
+                        "put the question before the answer, or drop it",
+                    )
+                )
+            continue
+        prev = beats[bi - 1] if bi > 0 else None
+        prev_last = ctx.index.get(prev["units"][-1]) if prev and prev["type"] == "sot" and prev.get("units") else None
+        follows_source = prev_last is not None and prev_last == k0 - 1
+        first = norm_token((b.get("text") or "").split()[0] if b.get("text") else "")
+        if bi > 0 and first in _ANAPHORA and not follows_source and b["w0"] == u0["w0"]:
+            before = units[k0 - 1]["clean"] if k0 > 0 else ""
+            out.append(
+                (
+                    "warn",
+                    "meaning",
+                    bi,
+                    f"this bite opens on '{b['text'].split()[0]}', which leans on a line the cut leaves out"
+                    + (f' ("{before}")' if before else ""),
+                    "add the line before it, start the bite after the opener, or move it next to what it answers",
+                )
+            )
+        # a short answer right before this bite, by the same speaker, that the cut leaves out
+        if k0 > 0 and not follows_source:
+            pu = units[k0 - 1]
+            scope = [
+                t
+                for t in (norm_token(x) for x in pu["clean"].split())
+                if t and t not in _REPLYISH and not t.endswith("n't")
+            ]
+            if (
+                scope
+                and pu["id"] not in used
+                and not pu.get("reporter")
+                and pu.get("speaker") == u0.get("speaker")
+                and len(pu["clean"].split()) <= 6
+                and k0 > 1
+                and units[k0 - 2].get("reporter")
+                and units[k0 - 2]["clean"].rstrip().endswith("?")
+            ):
+                out.append(
+                    (
+                        "warn",
+                        "meaning",
+                        bi,
+                        f'the short answer before this bite ("{pu["clean"]}") may set its scope, and the cut '
+                        "leaves it out",
+                        "include it, or make sure the bite and any card say the same scope",
+                    )
+                )
+        if bi > 0 and ctx.story and (nov.get(b["units"][0]) or {}).get("label") == "quoted":
+            out.append(
+                (
+                    "warn",
+                    "fairness",
+                    bi,
+                    "the published story already quotes this line; the cut is stronger with tape readers haven't seen",
+                    "swap it for a NEW line if one makes the same point",
+                )
+            )
+    return out
+
+
+def social_issues(cut: dict, ctx) -> list[tuple]:
+    """Post copy goes out under the outlet's name too: its numbers must trace to the cut or the story."""
+    s = cut.get("social") or {}
+    texts = [("post caption", s.get("caption") or "")] + [("title option", t) for t in s.get("title_options") or []]
+    srcs = [b.get("text", "") for b in cut["beats"]]
+    srcs += [u["clean"] for b in cut["beats"] if b["type"] == "sot" for u in ctx.units if u["id"] in b.get("units", [])]
+    srcs += [x["text"] for x in (ctx.story or {}).get("sentences", [])]
+    out = []
+    for what, t in texts:
+        if not t:
+            continue
+        m = untraced_numbers(t, srcs)
+        if m["untraced"]:
+            out.append(
+                (
+                    "warn",
+                    "fact",
+                    f'{what} numbers {m["untraced"]} aren\'t in the cut or the story: "{t}"',
+                    "use the figures the speaker or the story gives",
+                )
+            )
+        mm = MULTIPLIERS.search(t)
+        if mm:
+            out.append(
+                (
+                    "warn",
+                    "fact",
+                    f"{what} says '{mm.group(0)}': check the arithmetic against the source figures (\"{t}\")",
+                    "state the before and after figures instead",
+                )
+            )
+    return out
 
 
 # words that change a fact when a paraphrase adds them ("8 months early" for "eight months before launch")
@@ -522,7 +709,8 @@ def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
                     "quote": str(i.get("quote", "") or ""),
                     "by": "model",
                 }
-                vetted = vet_finding(found, texts.get(c.get("id"), ""))
+                cut = next((x for x in cuts if x["id"] == c.get("id")), None)
+                vetted = vet_finding(found, texts.get(c.get("id"), ""), *(_written(cut) if cut else ("", set())))
                 if vetted:
                     out.setdefault(c["id"], []).append(vetted)
     return out
@@ -539,7 +727,17 @@ def _squash(t: str) -> str:
     return re.sub(r"[^a-z0-9%$]+", " ", t.lower()).strip()
 
 
-def vet_finding(f: dict, cut_text: str) -> dict | None:
+def _written(cut: dict) -> tuple[str, set[str]]:
+    """What the tool wrote (cards, VO, post copy) and which interview lines the cut uses."""
+    parts = [f"{o.get('text', '')} {o.get('value', '')} {o.get('label', '')}" for o in cut.get("overlays", [])]
+    parts += [b["text"] for b in cut.get("beats", []) if b["type"] == "vo"]
+    s = cut.get("social") or {}
+    parts += [s.get("caption") or "", *(s.get("title_options") or [])]
+    used = {u for b in cut.get("beats", []) if b["type"] == "sot" for u in b.get("units", [])}
+    return " ".join(parts), used
+
+
+def vet_finding(f: dict, cut_text: str, written: str | None = None, used: set[str] | None = None) -> dict | None:
     """A model finding holds a cut only when it reads as a finished judgment and quotes the words it is
     about. Small local models sometimes return their reasoning ("Wait, checking the input again...") or
     contradict themselves; those findings drop to a warning (or are discarded when empty) so a rambling
@@ -558,6 +756,18 @@ def vet_finding(f: dict, cut_text: str) -> dict | None:
         if not q or q not in _squash(cut_text):
             f["severity"] = "warn"
             f["note"] = "the model did not quote the words at issue, so this is a warning, not a hold"
+        elif written is not None:
+            # a hold must point at something the tool wrote (a card, VO, post copy) or at a line the cut
+            # leaves out; a speaker's own complete words, quoted back, are a note for the editor
+            omitted = [
+                u for u in re.findall(r"\bu\d{3}\b", f["problem"] + " " + f.get("fix", "")) if u not in (used or set())
+            ]
+            if q not in _squash(written) and not omitted:
+                f["severity"] = "warn"
+                f["note"] = (
+                    "the quoted words are the speaker's own and the model named no line the cut leaves out, "
+                    "so this is a warning, not a hold"
+                )
     return f
 
 

@@ -17,7 +17,7 @@ from .formats import rules as format_rules
 from .llm import LLM, LLMError
 from .prompts import plan_prompt
 from .speakers import speaker_info
-from .textnorm import FILLERS, content_stems, norm_token, numbers_in, split_sentences
+from .textnorm import FILLERS, content_stems, norm_token, num_match, numbers_in, split_sentences
 from .timeline import span_duration
 from .units import hook_score
 from .util import S2SError, log
@@ -189,6 +189,19 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                 cerr.append(f"{where}: the job requires mode {want_mode!r}")
             beats_out, total, soft_pre = [], 0.0, []
             beats_in = cut.get("beats") if isinstance(cut.get("beats"), list) else []
+            bmap: dict[int, int] = {}  # input beat -> output beat, so overlays follow when a beat is dropped
+            beats_in, remap, fixes = _split_beats(beats_in, ctx, where)
+            soft_pre += fixes
+            if remap and isinstance(cut.get("overlays"), list):
+                cut = {
+                    **cut,
+                    "overlays": [
+                        {**o, "beat": remap.get(_int(o.get("beat", 0), -1), o.get("beat"))}
+                        if isinstance(o, dict)
+                        else o
+                        for o in cut["overlays"]
+                    ],
+                }
             for bi, b in enumerate(beats_in):
                 bw = f"{where} beat {bi}"
                 if not isinstance(b, dict):
@@ -225,18 +238,26 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                         )
                         continue
                     w0, w1 = ctx.by_id[uids[0]]["w0"], ctx.by_id[uids[-1]]["w1"]
+                    # a trim phrase that isn't in the cited units is a slip, not a reason to lose the beat:
+                    # play the whole unit and say so (the repair round can still tighten it)
                     if b.get("start_at"):
                         k = _find_phrase(ctx.words, w0, w1, _str(b["start_at"]), False)
                         if k is None:
-                            cerr.append(f"{bw}: start_at {b['start_at']!r} not found in {uids}; copy words exactly")
-                            continue
-                        w0 = k
+                            soft_pre.append(
+                                f"{bw}: start_at {b['start_at']!r} is not in {uids}; the bite starts at the "
+                                "beginning of the unit (copy words exactly to trim it)"
+                            )
+                        else:
+                            w0 = k
                     if b.get("end_at"):
                         k = _find_phrase(ctx.words, w0, w1, _str(b["end_at"]), True)
                         if k is None:
-                            cerr.append(f"{bw}: end_at {b['end_at']!r} not found in {uids} after start_at")
-                            continue
-                        w1 = k
+                            soft_pre.append(
+                                f"{bw}: end_at {b['end_at']!r} is not in {uids} after start_at; the bite runs "
+                                "to the end of the unit"
+                            )
+                        else:
+                            w1 = k
                     w0, w1 = _trim_fillers(ctx.words, w0, w1)
                     if role == "hook" or not beats_out:  # an opening bite never starts on "but"/"and"/"so"
                         k = w0
@@ -246,6 +267,7 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                             w0, w1 = _trim_fillers(ctx.words, k, w1)
                     dur = span_duration(ctx.words, w0, w1, cfg["edit"])
                     text = _spoken(ctx.words, w0, w1)
+                    bmap[bi] = len(beats_out)
                     beats_out.append(
                         {
                             "type": "sot",
@@ -301,6 +323,7 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                         cerr.append(f"{bw}: VO numbers {miss['untraced']} are not in its cited sources {srcs}")
                     dur = nw / wps + 0.3
                     vid = f"vo{sum(1 for x in beats_out if x['type'] == 'vo') + 1}"
+                    bmap[bi] = len(beats_out)
                     beats_out.append(
                         {
                             "type": "vo",
@@ -351,6 +374,13 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
             # graphics are optional: a bad one is dropped (and sent back in the repair round), never the cut
             ovs, csoft_ov = [], []
             ov_in = cut.get("overlays") if isinstance(cut.get("overlays"), list) else []
+            if len(bmap) != len(beats_in):
+                ov_in = [
+                    {**o, "beat": bmap.get(_int(o.get("beat", 0), -1), -1)}
+                    if isinstance(o, dict) and o.get("type") != "hook_text"
+                    else o
+                    for o in ov_in
+                ]
             for oi, o in enumerate(ov_in):
                 ow = f"{where} overlay {oi}"
                 probs = _overlay_problems(o, beats_out, ctx, hook_title_ok)
@@ -373,6 +403,13 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                 if t == "lower_third":
                     o2["speaker"] = beats_out[beat].get("speaker")
                 ovs.append({**o2, "beat": beat, "sources": srcs})
+            hook_nums = [n for o in ovs if o["type"] == "hook_text" for n in numbers_in(_str(o.get("text")))]
+            if hook_nums:
+                for o in [o for o in ovs if o["type"] == "stat"]:
+                    vals = numbers_in(_str(o.get("value")))
+                    if vals and all(any(num_match(v, h, 0.01) for h in hook_nums) for v in vals):
+                        ovs.remove(o)
+                        csoft_ov.append(f"{where}: stat {o.get('value')!r} repeats the title card (graphic dropped)")
             csoft += csoft_ov
             auto_id = _auto_lower_third(beats_out, ovs, ctx)
             if auto_id:
@@ -397,7 +434,7 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     "id": cid,
                     "angle": aid,
                     "title": _str(ang.get("title")),
-                    "why": _str(ang.get("why")),
+                    "why": editor_text(_str(ang.get("why"))),
                     "target_s": target,
                     "mode": mode,
                     "format": ctx.fmt,
@@ -406,7 +443,7 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     "overlays": ovs,
                     "social": {
                         "caption": _str(social.get("caption")),
-                        "hashtags": [_str(x) for x in tags],
+                        "hashtags": clean_hashtags(tags, ctx.brand, csoft, where),
                         "title_options": [_str(x) for x in titles],
                         "cover_text": _str(social.get("cover_text")),
                     },
@@ -416,6 +453,79 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
             )
     errs += _overlap_issues(cuts, ctx)
     return cuts, errs, angles_out
+
+
+def clean_hashtags(tags: list, brand: dict, notes: list[str], where: str) -> list[str]:
+    """One of each, '#'-prefixed, and only the outlet's own list unless brand.extra_hashtags is set: a model
+    adding #TransitCrisis is taking an editorial position the story didn't."""
+    allowed = {str(t).lstrip("#").lower(): "#" + str(t).lstrip("#") for t in brand.get("hashtags") or []}
+    out: list[str] = []
+    dropped = []
+    for t in tags:
+        tag = "#" + re.sub(r"[^\w]", "", _str(t).lstrip("#"))
+        if len(tag) < 2 or tag.lower() in (x.lower() for x in out):
+            continue
+        if allowed and not brand.get("extra_hashtags") and tag[1:].lower() not in allowed:
+            dropped.append(tag)
+            continue
+        out.append(allowed.get(tag[1:].lower(), tag))
+    if dropped:
+        notes.append(f"{where}: hashtags {dropped} are not in brand.hashtags (dropped)")
+    return out or list(allowed.values())
+
+
+_ID = r"[us]\d{3}"
+
+
+def editor_text(text: str) -> str:
+    """An angle summary is read by an editor: take out unit and sentence ids (a small model often gets
+    them wrong, and the beat table already shows the real ones)."""
+    t = re.sub(rf"\s*\((?:[^()]*\b{_ID}\b[^()]*)\)", "", text)  # "(u009, u010 NEW)"
+    t = re.sub(rf"\b(?:units?\s+)?{_ID}\s*(?:[-\u2013]|to|through)\s*{_ID}\b", "these lines", t)
+    t = re.sub(rf"\b(?:units?|lines?)\s+{_ID}(?:\s*(?:,|and)\s*{_ID})*\b", "these lines", t)
+    t = re.sub(r"\bs\d{3}\b", "the story", t)
+    t = re.sub(r"\bu\d{3}\b", "an interview line", t)
+    return re.sub(r"\s+([,.;:])", r"\1", re.sub(r"\s{2,}", " ", t)).strip()
+
+
+def _split_beats(beats_in: list, ctx: Ctx, where: str) -> tuple[list, dict[int, int], list[str]]:
+    """Mechanical slips a small model makes, fixed in code rather than costing the angle a repair round:
+    a soundbite citing units that aren't consecutive (["u009", "u012"]) becomes one beat per continuous
+    run, in source order. Returns (beats, old->new index map for overlays, notes)."""
+    out: list = []
+    remap: dict[int, int] = {}
+    notes: list[str] = []
+    for bi, b in enumerate(beats_in):
+        remap[bi] = len(out)
+        uids = b.get("units") if isinstance(b, dict) and b.get("type") == "sot" else None
+        if isinstance(uids, str):
+            uids = [u.strip() for u in re.split(r"[,\s]+", uids) if u.strip()]
+        if not isinstance(uids, list) or len(uids) < 2 or any(_str(u) not in ctx.index for u in uids):
+            out.append(b)
+            continue
+        idx = sorted({ctx.index[_str(u)] for u in uids})
+        runs: list[list[int]] = [[idx[0]]]
+        for k in idx[1:]:
+            if k == runs[-1][-1] + 1:
+                runs[-1].append(k)
+            else:
+                runs.append([k])
+        if len(runs) == 1:
+            out.append({**b, "units": [ctx.units[k]["id"] for k in runs[0]]})
+            continue
+        for ri, run in enumerate(runs):
+            nb = {**b, "units": [ctx.units[k]["id"] for k in run]}
+            if ri > 0:
+                nb.pop("start_at", None)
+                nb["role"] = b.get("role") if b.get("role") != "hook" else "evidence"
+            if ri < len(runs) - 1:
+                nb.pop("end_at", None)
+            out.append(nb)
+        notes.append(
+            f"{where} beat {bi}: units {[_str(u) for u in uids]} are not one continuous soundbite; split into "
+            f"{len(runs)} beats in source order"
+        )
+    return out, (remap if len(out) != len(beats_in) else {}), notes
 
 
 _REPLY = {"yes", "no", "yeah", "yep", "nope", "honestly", "absolutely", "definitely", "sure", "not", "right"}
@@ -551,8 +661,26 @@ def _overlay_problems(o, beats_out: list[dict], ctx: Ctx, hook_title_ok: bool) -
         hit = [u for u in near if not untraced_numbers(text, [ctx.source_text(u) or ""])["untraced"]]
         if hit:
             o["sources"] = hit[:1]
+            srcs = hit[:1]
         else:
             out.append(f"numbers {miss['untraced']} not found in cited sources {srcs}")
+    if t == "stat" and not out:
+        value = _str(o.get("value")).strip()
+        if len(value) > 12:
+            out.append(
+                f"stat value {value!r} is too long for a stat card; keep the value to the number and its unit "
+                "(e.g. '12 min', '$4.2M', '40%') and put the rest in label"
+            )
+        # the number on screen must be the one being heard: put the card on the beat that says it
+        heard = [u for u in srcs if u.startswith("u")]
+        home = [i for i, b in enumerate(beats_out) if b["type"] == "sot" and set(heard) & set(b["units"])]
+        if heard and not home:
+            out.append(
+                f"stat cites {heard} but no soundbite in this cut plays it; a stat card must sit on the bite that "
+                "says the number"
+            )
+        elif home and beat not in home:
+            o["beat"] = home[0]
     return out
 
 

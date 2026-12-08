@@ -53,7 +53,7 @@ def test_valid_plan_with_trim_and_graphics(cfg: dict) -> None:
         ],
         [
             {"type": "stat", "beat": 0, "value": "11", "label": "drivers short", "sources": ["u003"]},
-            {"type": "hook_text", "text": "Short 11 drivers", "sources": ["u003"]},
+            {"type": "hook_text", "text": "The driver gap", "sources": ["u003"]},
         ],
     )
     cuts, _errs, _ = normalize(plan, ctx)
