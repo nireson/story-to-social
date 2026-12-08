@@ -15,6 +15,7 @@ job/
 from __future__ import annotations
 
 import datetime as dt
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ from . import editorial, export, novelty
 from .asr import align_words, transcribe
 from .formats import detect as detect_format
 from .graphics import frame_size
-from .llm import LLM, make_provider
+from .llm import LLM, LLMError, make_provider
 from .planner import Ctx, make_plan
 from .render import check_ffmpeg, render_cut
 from .speakers import is_reporter
@@ -43,7 +44,30 @@ class Job:
         self.dir.mkdir(parents=True, exist_ok=True)
         self.cfg = cfg
         self.meta: dict[str, Any] = read_json(self.dir / "job.json", {"created": now(), "name": self.dir.name})
-        self.llm = LLM(make_provider(cfg, replay), int(cfg["llm"]["retries"]), self.dir / "llm_log")
+        self.replay = replay
+        self._llm: LLM | None = None
+
+    @property
+    def llm(self) -> LLM:
+        """Built on first use, so commands that never call a model (approve, render) don't touch one."""
+        if self._llm is None:
+            self._llm = LLM(make_provider(self.cfg, self.replay), int(self.cfg["llm"]["retries"]), self.dir / "llm_log")
+        return self._llm
+
+    def preflight(self) -> None:
+        """Check the model backend before any work: stop (require) or fall back to rules, loudly."""
+        prov = self.llm.provider
+        check = getattr(prov, "preflight", None)
+        if check is None:
+            return
+        try:
+            check()
+        except LLMError as e:
+            if self.cfg["llm"].get("require"):
+                raise S2SError(f"{e} (add --allow-fallback to run rules-only instead)") from e
+            log(f"WARNING: {e}; continuing rules-only")
+            self.meta["fallback_reason"] = str(e)
+            self.llm.provider = None
 
     def p(self, *parts: str) -> Path:
         return self.dir.joinpath(*parts)
@@ -120,7 +144,15 @@ class Job:
             old.unlink()
         for c in result["cuts"]:
             write_json(cut_dir / f"{c['id']}.json", c)
-        self.meta.update(planner=result["source"], warnings=result.get("warnings", [])[:40])
+        self.meta.update(
+            planner=result["source"],
+            planner_model=self.llm.label if result["source"] == "llm" else "rules only",
+            warnings=result.get("warnings", [])[:40],
+        )
+        if result.get("fallback_reason"):
+            self.meta["fallback_reason"] = result["fallback_reason"]
+        elif result["source"] == "llm":
+            self.meta.pop("fallback_reason", None)
         log(f"plan: {len(result['cuts'])} cuts via {result['source']}")
         if not result["cuts"]:
             raise S2SError(
@@ -159,10 +191,16 @@ class Job:
                 log(f"render: {c['id']} {aspect} ({edl['duration']:.1f}s)")
                 r = render_cut(edl, c, self.cfg, aspect, out_dir, editorial.held(c))
                 key = f"{c['id']}_{aspect}"
+                ed = c.get("editorial") or {}
                 index[key] = {
                     **r,
                     "status": "scratch" if edl["scratch"] else "final",
-                    "editorial": (c.get("editorial") or {}).get("status"),
+                    "editorial": "approved" if ed.get("approved") else ed.get("status"),
+                    "held": editorial.held(c),
+                    "graphics": [
+                        {k: o.get(k) for k in ("type", "text", "value", "label", "speaker", "t0", "t1", "auto")}
+                        for o in edl["overlays"]
+                    ],
                     "rendered": now(),
                 }
                 export.edit_plan(
@@ -191,8 +229,14 @@ class Job:
             "format": self.meta.get("format", ""),
             "format_reasons": self.meta.get("format_reasons", []),
             "planner": self.meta.get("planner", ""),
+            "planner_model": self.meta.get("planner_model", ""),
+            "fallback_reason": self.meta.get("fallback_reason", ""),
             "story_title": self.meta.get("story_title"),
             "warnings": self.meta.get("warnings", []),
+            "video_name": self.meta.get("video_name", ""),
+            "duration": self.meta.get("duration"),
+            "brand": self.cfg.get("brand") or {},
+            "run_seconds": self.meta.get("run_seconds"),
         }
         return export.review_html(
             job,
@@ -200,16 +244,23 @@ class Job:
             self.meta.get("renders") or {},
             read_json(self.p("analysis", "units.json")),
             read_json(self.p("analysis", "novelty.json")),
+            story,
             self.p("review.html"),
+            words=read_json(self.p("analysis", "words.json")),
         )
 
     def run(self, video: str, transcript: str | None, story: str | None, render: bool = True) -> Path:
+        t0 = time.time()
+        self.meta.pop("fallback_reason", None)
+        self.preflight()
         self.ingest(video, transcript, story)
         self.analyze()
         self.plan()
         self.review()
         if render:
             self.render()
+        self.meta["run_seconds"] = round(time.time() - t0, 1)
+        self.save_meta()
         return self.export()
 
     def approve(self, cut_id: str, by: str, note: str = "") -> dict:
@@ -219,4 +270,8 @@ class Job:
             raise S2SError(f"no cut {cut_id!r} in {self.dir.name}/cuts")
         editorial.approve(cut, by, note)
         write_json(path, cut)
+        for key, r in (self.meta.get("renders") or {}).items():
+            if key.startswith(cut_id + "_"):
+                r["editorial"] = "approved"
+        self.save_meta()
         return cut

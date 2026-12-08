@@ -1,0 +1,467 @@
+"""The review page: one self-contained HTML file an editor opens in any browser (desktop or phone).
+
+Top to bottom: what was compared and how the run went; one card per cut (the video, its status, every
+editorial finding with its fix, what plays beat by beat, the graphics as rendered, the social copy, and
+the approve command for held cuts); then the comparison the tool is built on, the published story beside
+the interview, with every interview line tagged by what the story already had.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from pathlib import Path
+from typing import Any
+
+from .editorial import held
+from .speakers import speaker_info
+from .util import tc
+
+E = html.escape
+
+LABELS = {
+    "new": ("NEW", "Not in the story"),
+    "partial": ("PART", "Partly in the story"),
+    "covered": ("COVERED", "The story covers this"),
+    "quoted": ("QUOTED", "The story quotes this"),
+    "question": ("Q", "Reporter's question"),
+    "minor": ("SHORT", "Too short to compare"),
+    "n/a": ("", ""),
+}
+GRAPHIC_NAMES = {
+    "hook_text": "Title card",
+    "lower_third": "Name tag",
+    "stat": "Stat card",
+    "subject": "Subject tag",
+    "label": "Section label",
+    "context": "Context card",
+}
+STATUS_TEXT = {
+    "ok": "Ready",
+    "warn": "Ready, with notes",
+    "blocked": "Held for review",
+    "approved": "Approved",
+}
+
+CSS = """
+:root{--accent:#E4572E;--ink:#1b1b1d;--muted:#5f6068;--line:#e4e2dc;--bg:#f4f3ef;--card:#fff;
+--ok:#1f7a3a;--warn:#946200;--block:#b42318;--appr:#1d4ed8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",
+Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 64px}
+header.top{border-top:6px solid var(--accent);background:var(--card);padding:22px 26px 20px;border-radius:0 0 12px 12px;
+box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.kicker{text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:700;color:var(--accent);margin:0 0 6px}
+h1{font:700 30px/1.2 Georgia,"Iowan Old Style","Times New Roman",serif;margin:0 0 10px;letter-spacing:-.01em}
+.meta{color:var(--muted);font-size:13.5px;margin:0}
+.meta b{color:var(--ink);font-weight:600}
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 11px;font-size:12px;
+font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.pill.ok{background:#e3f3e7;color:var(--ok)}.pill.warn{background:#fbf0d5;color:var(--warn)}
+.pill.blocked{background:#fde4e1;color:var(--block)}.pill.approved{background:#e0e9fd;color:var(--appr)}
+.pill.neutral{background:#ecebe6;color:var(--muted)}
+.banner{margin:18px 0 0;padding:12px 16px;border-radius:10px;background:#fde4e1;color:#7a1a12;font-size:14px;
+border-left:5px solid var(--block)}
+.gap{margin:18px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gap div{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px}
+.gap h3{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.gap .big{font:700 22px/1.2 Georgia,serif}
+h2.sec{font:700 13px/1 -apple-system,sans-serif;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);
+margin:36px 0 12px}
+.cut{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.04);
+padding:22px;margin:0 0 20px;display:flex;gap:26px;align-items:flex-start}
+.cut.blocked{box-shadow:inset 4px 0 0 var(--block),0 1px 3px rgba(0,0,0,.06)}
+.player{flex:0 0 280px;max-width:280px}
+.player video{width:100%;aspect-ratio:9/16;border-radius:12px;background:#111;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 0}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:6px;background:#efeee9;color:#3d3d42;white-space:nowrap}
+.chip.pass{background:#e3f3e7;color:var(--ok)}.chip.fail{background:#fde4e1;color:var(--block)}
+.dl{margin:10px 0 0;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.dl a{color:var(--muted)}
+.body{flex:1;min-width:0}
+.cut h3{font:700 21px/1.25 Georgia,serif;margin:2px 0 6px}
+.cid{font:600 12px/1 ui-monospace,Menlo,monospace;color:var(--muted);margin-right:6px}
+.why{color:var(--muted);margin:0 0 14px;font-size:14px}
+.why a,.uref{font:600 12px ui-monospace,Menlo,monospace;color:var(--ink);background:#efeee9;border-radius:4px;
+padding:0 4px;text-decoration:none}
+.issue{border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:14px;background:#fbf0d5;
+border-left:4px solid #d39b00}
+.issue.block{background:#fdeceb;border-left-color:var(--block)}
+.issue .hd{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--warn)}
+.issue.block .hd{color:var(--block)}
+.issue .fix{margin-top:4px}.issue .fix b{font-weight:600}
+.issue .note{color:var(--muted);font-size:12.5px;margin-top:4px}
+.approve{margin:0 0 14px;font-size:13px;color:var(--muted)}
+.approve code{display:block;margin-top:4px;background:#1b1b1d;color:#f4f3ef;border-radius:8px;padding:9px 12px;
+font:12.5px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
+.approved-note{background:#e0e9fd;color:#173a8a;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;text-align:left;
+padding:6px 8px;border-bottom:2px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{color:var(--muted);width:1%;white-space:nowrap}
+.role{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700;color:var(--muted)}
+.who{font-size:12.5px;color:var(--muted)}
+q{quotes:"\\201C" "\\201D"}
+.tag{display:inline-block;font:700 10.5px/1.6 -apple-system,sans-serif;letter-spacing:.04em;padding:0 6px;
+border-radius:4px;white-space:nowrap}
+.tag.new{background:#e3f3e7;color:var(--ok)}.tag.partial{background:#fbf0d5;color:var(--warn)}
+.tag.covered,.tag.quoted{background:#ecebe6;color:#5f6068}.tag.question{background:#e8e7f3;color:#4a4870}
+.tag.minor{background:#f2f1ed;color:#6b6b6b}
+.gfx{margin:14px 0 0;font-size:13.5px}
+.gfx li{margin:2px 0}.gfx .t{color:var(--muted);font-size:12.5px}
+.gfx .miss{color:var(--block)}
+.social{margin:16px 0 0;background:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px;position:relative}
+.social h4{margin:0 0 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.social .held{color:var(--block);font-weight:700}
+.copy{position:absolute;top:10px;right:10px;font:600 12px -apple-system,sans-serif;border:1px solid var(--line);
+background:#fff;border-radius:6px;padding:3px 9px;cursor:pointer}
+details.notes{margin:14px 0 0;font-size:13px;color:var(--muted)}
+.compare{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:22px}
+.compare .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:26px}
+.compare h3{margin:0 0 10px;font:700 18px/1.3 Georgia,serif}
+.story p{margin:0 0 10px;font:15px/1.55 Georgia,serif}
+.story .sid{font:600 11px ui-monospace,Menlo,monospace;color:var(--muted);margin-right:6px}
+.story .hl{font-weight:700;font-size:17px}
+.story .by{font-size:12px;color:var(--muted);font-family:-apple-system,sans-serif}
+tr.q td{color:#6b6b72}tr.minor td{color:#6b6b72}
+tr.used td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:0 0 12px}
+footer{margin:40px 0 0;color:var(--muted);font-size:12.5px;text-align:center}
+@media (max-width:760px){
+.wrap{padding:0 0 40px}header.top{border-radius:0;padding:18px 16px}h1{font-size:24px}
+.gap{grid-template-columns:1fr}
+.cut{flex-direction:column;border-radius:0;padding:16px;gap:14px}
+.player{flex:none;max-width:320px;width:100%;margin:0 auto}
+.compare{border-radius:0;padding:16px}.compare .cols{grid-template-columns:1fr}
+h2.sec{margin-left:16px}
+}
+"""
+
+JS = """
+document.querySelectorAll('button.copy').forEach(function(b){b.addEventListener('click',function(){
+var t=document.getElementById(b.dataset.for).innerText;navigator.clipboard.writeText(t).then(function(){
+b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)})})});
+"""
+
+
+def _refs(text: str) -> str:
+    """Escape, then turn unit/story ids into links to the comparison table."""
+    return re.sub(r"\b([us]\d{3})\b", r"<a href='#\1'>\1</a>", E(text))
+
+
+def _tag(label: str) -> str:
+    short, title = LABELS.get(label, ("", ""))
+    return f"<span class='tag {E(label)}' title='{E(title)}'>{E(short)}</span>" if short else ""
+
+
+def _status(c: dict) -> str:
+    ed = c.get("editorial") or {}
+    return "approved" if ed.get("approved") else ed.get("status", "ok")
+
+
+def _qc_chips(r: dict) -> str:
+    q = r.get("qc") or {}
+    ch = q.get("checks") or {}
+    bits = [f"<span class='chip {'pass' if q.get('status') == 'pass' else 'fail'}'>QC {E(q.get('status', '?'))}</span>"]
+    if ch.get("size"):
+        bits.append(f"<span class=chip>{E(str(ch['size']))}</span>")
+    if ch.get("duration_s") is not None:
+        bits.append(f"<span class=chip>{tc(ch['duration_s'])}</span>")
+    if ch.get("lufs") is not None:
+        bits.append(f"<span class=chip>{ch['lufs']:.1f} LUFS</span>")
+    if ch.get("true_peak_db") is not None:
+        bits.append(f"<span class=chip>{ch['true_peak_db']:.1f} dBTP</span>")
+    probs = "".join(f"<div class='chip fail'>{E(p)}</div>" for p in q.get("problems") or [])
+    return f"<div class=chips>{''.join(bits)}</div>{probs}"
+
+
+def _graphic_text(o: dict, brand: dict) -> str:
+    if o["type"] == "stat":
+        return f"{o.get('value', '')} {o.get('label', '')}".strip()
+    if o["type"] == "lower_third":
+        sp = speaker_info(o.get("speaker"), brand) or {}
+        name = sp.get("name") or o.get("speaker") or ""
+        return f"{name}, {sp['title']}" if sp.get("title") else name
+    return str(o.get("text") or "")
+
+
+def _graphics(c: dict, rendered: list[dict] | None, brand: dict) -> str:
+    planned = c.get("overlays") or []
+    if not planned and not rendered:
+        return ""
+    items = []
+    if rendered is not None:
+        shown = {(g["type"], g.get("beat"), _graphic_text(g, brand)) for g in rendered}
+        for g in rendered:
+            auto = " <span class=t>(added: every named speaker gets an ID)</span>" if g.get("auto") else ""
+            items.append(
+                f"<li><b>{E(GRAPHIC_NAMES.get(g['type'], g['type']))}</b> "
+                f"<span class=t>{tc(g['t0'])}&ndash;{tc(g['t1'])}</span> &middot; "
+                f"{E(_graphic_text(g, brand))}{auto}</li>"
+            )
+        for o in planned:
+            if (o["type"], o.get("beat"), _graphic_text(o, brand)) not in shown and not any(
+                g["type"] == o["type"] and _graphic_text(g, brand) == _graphic_text(o, brand) for g in rendered
+            ):
+                items.append(
+                    f"<li class=miss><b>{E(GRAPHIC_NAMES.get(o['type'], o['type']))}</b> not shown: no free slot "
+                    f"(one graphic on screen at a time) &middot; {E(_graphic_text(o, brand))}</li>"
+                )
+    else:
+        for o in planned:
+            items.append(
+                f"<li><b>{E(GRAPHIC_NAMES.get(o['type'], o['type']))}</b> "
+                f"<span class=t>(planned, beat {o.get('beat', 0)})</span> &middot; {E(_graphic_text(o, brand))}</li>"
+            )
+    return "<div class=gfx><b>Graphics</b><ul>" + "".join(items) + "</ul></div>"
+
+
+def _issues(c: dict) -> str:
+    out = []
+    for i in (c.get("editorial") or {}).get("issues") or []:
+        sev = i.get("severity", "warn")
+        who = {"rules": "rule check", "model": "model review", "system": "system"}.get(i.get("by", ""), i.get("by", ""))
+        beat = f" &middot; beat {i['beat']}" if i.get("beat") is not None else ""
+        hd = f"{'Hold' if sev == 'block' else 'Check'} &middot; {E(i.get('kind', ''))}{beat} &middot; {E(who)}"
+        fix = f"<div class=fix><b>Fix:</b> {E(i['fix'])}</div>" if i.get("fix") else ""
+        note = f"<div class=note>{E(i['note'])}</div>" if i.get("note") else ""
+        prob = i["problem"][:1].upper() + i["problem"][1:]
+        out.append(f"<div class='issue {E(sev)}'><div class=hd>{hd}</div>{E(prob)}{fix}{note}</div>")
+    return "".join(out)
+
+
+def _beats(c: dict, nov_units: dict) -> str:
+    rows = []
+    for bi, b in enumerate(c["beats"]):
+        if b["type"] == "sot":
+            labs = {(nov_units.get(u) or {}).get("label") for u in b.get("units", [])}
+            lab = next((x for x in ("new", "partial", "covered", "quoted", "question") if x in labs), "")
+            ids = " ".join(f"<a class=uref href='#{E(u)}'>{E(u)}</a>" for u in b.get("units", []))
+            what = (
+                f"<q>{E(b['text'])}</q><div class=who>{E(b.get('speaker') or '')} &middot; source "
+                f"{tc(b['src_start'])} &middot; {b.get('dur', 0):.1f}s &middot; {ids} {_tag(lab)}</div>"
+            )
+        else:
+            srcs = " ".join(f"<a class=uref href='#{E(s)}'>{E(s)}</a>" for s in b.get("sources", []))
+            what = f"<b>VO</b> <q>{E(b['text'])}</q><div class=who>reporter, to record &middot; cites {srcs}</div>"
+        rows.append(
+            f"<tr><td class=n>{bi + 1}</td><td class=n><span class=role>{E(b['role'])}</span></td><td>{what}</td></tr>"
+        )
+    return (
+        "<div class=tbl><table><tr><th>#</th><th>Beat</th><th>What plays</th></tr>" + "".join(rows) + "</table></div>"
+    )
+
+
+def _social(c: dict) -> str:
+    s = c.get("social") or {}
+    if not s.get("caption") and not s.get("hashtags"):
+        return ""
+    sid = f"copy-{E(c['id'])}"
+    held_line = "<div class=held>Held: do not post until approved.</div>" if held(c) else ""
+    text = E(s.get("caption", "")) + ("<br>" + E(" ".join(s["hashtags"])) if s.get("hashtags") else "")
+    titles = (
+        "<div class=who>Title options: " + " &middot; ".join(E(t) for t in s["title_options"]) + "</div>"
+        if s.get("title_options")
+        else ""
+    )
+    return (
+        f"<div class=social><h4>Post copy</h4>{held_line}<div id='{sid}'>{text}</div>{titles}"
+        f"<button class=copy data-for='{sid}'>Copy</button></div>"
+    )
+
+
+def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> str:
+    st = _status(c)
+    ed = c.get("editorial") or {}
+    keys = sorted(k for k in renders if k.startswith(c["id"] + "_"))
+    main = next((renders[k] for k in keys if "9x16" in k), renders[keys[0]] if keys else None)
+    player = "<div class=player>"
+    if main:
+        player += (
+            f"<video controls playsinline preload=metadata src='render/{E(main['video'])}' "
+            f"poster='render/{E(main['cover'])}'></video>{_qc_chips(main)}<div class=dl>"
+        )
+        for k in keys:
+            r = renders[k]
+            aspect = k.rsplit("_", 1)[-1]
+            player += f"<a href='render/{E(r['video'])}' download>MP4 {E(aspect)}</a>"
+            player += f"<a href='render/{E(r['srt'])}' download>SRT</a>"
+        player += f"<a href='render/{E(main['cover'])}' download>Cover</a>"
+        player += f"<a href='editplans/{E(keys[0])}.json'>Edit plan</a></div>"
+    else:
+        player += "<div class=chip>Not rendered yet: <code>s2s render</code></div>"
+    player += "</div>"
+    body = [
+        f"<h3><span class=cid>{E(c['id'])}</span>{E(c.get('title') or '')}</h3>",
+        f"<div class=summary style='margin:0 0 10px'><span class='pill {E(st)}'>{E(STATUS_TEXT.get(st, st))}</span>"
+        f"<span class='pill neutral'>{E(c.get('mode', ''))} &middot; {c.get('estimate_s', 0):.0f}s of "
+        f"{c.get('target_s', '')}s</span></div>",
+        f"<p class=why>{_refs(c.get('why') or '')}</p>",
+    ]
+    if ed.get("approved"):
+        note = f": {E(ed['approval_note'])}" if ed.get("approval_note") else ""
+        body.append(
+            f"<div class=approved-note>Approved by <b>{E(ed.get('approved_by') or '')}</b> "
+            f"{E((ed.get('approved_at') or '').replace('T', ' '))}{note}</div>"
+        )
+    body.append(_issues(c))
+    if held(c):
+        body.append(
+            "<div class=approve>After fixing the cut (edit <code style='display:inline;padding:1px 5px'>cuts/"
+            f"{E(c['id'])}.json</code>, then <i>s2s recheck</i>) or deciding it is fine as is:"
+            f'<code>s2s approve {E(job["name"])} {E(c["id"])} --by "Your name" --note "why it can run"\n'
+            f"s2s render {E(job['name'])} --cuts {E(c['id'])}</code></div>"
+        )
+    body.append(_beats(c, nov_units))
+    rendered = main.get("graphics") if main else None
+    body.append(_graphics(c, rendered, job.get("brand") or {}))
+    body.append(_social(c))
+    if c.get("plan_notes"):
+        body.append(
+            "<details class=notes><summary>Planner notes</summary><ul>"
+            + "".join(f"<li>{_refs(n)}</li>" for n in c["plan_notes"])
+            + "</ul></details>"
+        )
+    return f"<section class='cut {E(st)}' id='cut-{E(c['id'])}'>{player}<div class=body>{''.join(body)}</div></section>"
+
+
+def _compare(units: list[dict], nov: dict, story: dict | None, used: dict[str, list[str]]) -> str:
+    nu = nov.get("units") or {}
+    refs: dict[str, list[str]] = {}
+    for u in units:
+        r = nu.get(u["id"]) or {}
+        if r.get("label") in ("covered", "quoted", "partial") and r.get("story_ref"):
+            refs.setdefault(r["story_ref"], []).append(u["id"])
+    left = []
+    for s in (story or {}).get("sentences", []):
+        if s.get("headline"):
+            left.append(f"<p class=hl id='{E(s['id'])}'>{E(s['text'])}</p>")
+            continue
+        cov = refs.get(s["id"])
+        note = (
+            (" <span class=by>&larr; " + ", ".join(f"<a href='#{x}'>{x}</a>" for x in cov) + "</span>") if cov else ""
+        )
+        left.append(f"<p id='{E(s['id'])}'><span class=sid>{E(s['id'])}</span>{E(s['text'])}{note}</p>")
+    rows = []
+    for u in units:
+        r = nu.get(u["id"]) or {}
+        lab = r.get("label", "n/a")
+        cls = "q" if lab == "question" else ("minor" if lab == "minor" else "")
+        if u["id"] in used:
+            cls += " used"
+        extra = ""
+        if r.get("what_is_new"):
+            extra = f"<div class=who>new: {E(r['what_is_new'])}</div>"
+        elif r.get("story_ref") and lab in ("covered", "quoted", "partial"):
+            extra = f"<div class=who>story: <a href='#{E(r['story_ref'])}'>{E(r['story_ref'])}</a></div>"
+        cuts = " ".join(f"<a class=uref href='#cut-{E(x)}'>{E(x)}</a>" for x in used.get(u["id"], []))
+        rows.append(
+            f"<tr class='{cls.strip()}' id='{E(u['id'])}'><td class=n>{E(u['id'])}<div class=who>{tc(u['start'])}"
+            f"</div></td><td class=n>{_tag(lab)}</td><td>{E(u['clean'])}<div class=who>{E(u.get('speaker') or '')}"
+            f"</div>{extra}</td><td class=n>{cuts}</td></tr>"
+        )
+    legend = "".join(f"<span>{_tag(k)} {E(v[1])}</span>" for k, v in LABELS.items() if v[0])
+    return (
+        "<h2 class=sec>The story vs. the interview</h2><section class=compare><div class=cols>"
+        f"<div class=story><h3>What the story ran</h3>{''.join(left)}</div>"
+        f"<div><h3>What the interview has</h3><div class=legend>{legend}</div><div class=tbl><table>"
+        "<tr><th>Line</th><th>vs story</th><th>Said</th><th>Used in</th></tr>"
+        + "".join(rows)
+        + "</table></div></div></div></section>"
+    )
+
+
+def render_page(
+    job: dict[str, Any],
+    cuts: list[dict],
+    renders: dict[str, dict],
+    units: list[dict],
+    nov: dict | None,
+    story: dict | None,
+    out: Path,
+) -> Path:
+    brand = job.get("brand") or {}
+    accent = brand.get("accent") or "#E4572E"
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(accent)):
+        accent = "#E4572E"
+    title = job.get("story_title") or job["name"]
+    nov = nov or {}
+    nu = nov.get("units") or {}
+    used: dict[str, list[str]] = {}
+    for c in cuts:
+        for b in c["beats"]:
+            for u in b.get("units", []) if b["type"] == "sot" else []:
+                used.setdefault(u, []).append(c["id"])
+    sts = [_status(c) for c in cuts]
+    n_ready = sum(s in ("ok", "warn", "approved") for s in sts)
+    n_held = sts.count("blocked")
+    planner = job.get("planner_model") or job.get("planner") or ""
+    if planner.startswith("replay"):
+        planner = "replayed model replies (offline demo)"
+    dur = job.get("duration")
+    meta = [
+        f"Source <b>{E(job.get('video_name') or '')}</b>" + (f" ({tc(dur)})" if dur else ""),
+        f"Format <b>{E(job.get('format') or '')}</b>",
+        f"Planner <b>{E(planner)}</b>",
+    ]
+    if job.get("run_seconds"):
+        meta.append(f"Run time <b>{job['run_seconds']:.0f}s</b>")
+    summary = [f"<span class='pill neutral'>{len(cuts)} cut{'s' if len(cuts) != 1 else ''}</span>"]
+    if n_ready:
+        summary.append(f"<span class='pill ok'>{n_ready} ready</span>")
+    if n_held:
+        summary.append(f"<span class='pill blocked'>{n_held} held for review</span>")
+    head = [
+        "<!doctype html><html lang=en><meta charset=utf-8>",
+        "<meta name=viewport content='width=device-width,initial-scale=1'>",
+        f"<title>Review: {E(title)}</title><style>{CSS.replace('#E4572E', accent, 1)}</style>",
+        "<div class=wrap><header class=top>",
+        f"<p class=kicker>Social cuts for review{(' &middot; ' + E(brand['name'])) if brand.get('name') else ''}</p>",
+        f"<h1>{E(title)}</h1><p class=meta>{' &middot; '.join(meta)}</p>",
+        f"<div class=summary>{''.join(summary)}</div>",
+    ]
+    if job.get("planner") == "heuristic":
+        why = f" ({E(job['fallback_reason'][:300])})" if job.get("fallback_reason") else ""
+        head.append(
+            "<div class=banner><b>Planned by rules only, no model.</b> These cuts are a starting point for an "
+            f"editor, not air-ready{why}.</div>"
+        )
+    if nov.get("has_story"):
+        answers = [u for u in units if (nu.get(u["id"]) or {}).get("label") not in ("question", "minor", "n/a")]
+        new = [u for u in answers if nu[u["id"]]["label"] == "new"]
+        part = [u for u in answers if nu[u["id"]]["label"] == "partial"]
+        cov = [u for u in answers if nu[u["id"]]["label"] in ("covered", "quoted")]
+        secs = sum(u.get("dur_tight", u.get("dur", 0)) for u in new)
+        n_sent = len([s for s in (story or {}).get("sentences", []) if not s.get("headline")])
+        head.append(
+            "<div class=gap>"
+            f"<div><h3>What the story used</h3><span class=big>{len(cov) + len(part)}</span> of {len(answers)} "
+            f"interview answers ({len(cov)} covered or quoted, {len(part)} in part), across {n_sent} story "
+            "sentences</div>"
+            f"<div><h3>Only in the interview</h3><span class=big>{len(new)}</span> answers, about {secs:.0f}s of "
+            "tape the story didn't use. The cuts below lead with it.</div></div>"
+        )
+    head.append("</header>")
+    body = ["<h2 class=sec>Cuts</h2>"]
+    body += [_cut_card(c, renders, nu, job) for c in cuts]
+    if not cuts:
+        body.append("<p>No cuts were planned.</p>")
+    if nov.get("has_story"):
+        body.append(_compare(units, nov, story, used))
+    if job.get("warnings"):
+        body.append(
+            "<details class=notes><summary>Planner log (validation notes and repairs)</summary><ul>"
+            + "".join(f"<li>{_refs(w)}</li>" for w in job["warnings"][:40])
+            + "</ul></details>"
+        )
+    body.append(
+        "<footer>Made with story-to-social. Every number on screen is checked against a cited source; "
+        "held cuts carry a review band until approved.</footer></div>"
+    )
+    out.write_text("\n".join(head + body) + f"<script>{JS}</script></html>\n", encoding="utf-8")
+    return out

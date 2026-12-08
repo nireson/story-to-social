@@ -22,7 +22,7 @@ def _cfg(brand: Path) -> dict:
 def test_full_run_with_replayed_model(demo_inputs: dict[str, Path], tmp_path: Path) -> None:
     job = Job(tmp_path / "job", _cfg(demo_inputs["brand"]), replay=str(REPLAY_DEMO))
     review = job.run(str(demo_inputs["video"]), str(demo_inputs["transcript"]), str(demo_inputs["story"]))
-    assert review.exists() and "What the video has that the story" in review.read_text()
+    assert review.exists() and "The story vs. the interview" in review.read_text()
     assert job.meta["format"] == "reported" and job.meta["planner"] == "llm"
     renders = job.meta["renders"]
     assert set(renders) == {"a1-20_9x16", "a2-20_9x16"}
@@ -35,9 +35,18 @@ def test_full_run_with_replayed_model(demo_inputs: dict[str, Path], tmp_path: Pa
     a1 = json.loads(job.p("cuts", "a1-20.json").read_text())
     nov = json.loads(job.p("analysis", "novelty.json").read_text())
     assert nov["units"][a1["beats"][0]["units"][0]]["label"] == "new"
-    # the model's standards review held a2
+    # a2 is held for a real reason: its stat card states the speaker's "about forty percent" as exact
     assert renders["a2-20_9x16"]["editorial"] == "blocked"
+    a2 = json.loads(job.p("cuts", "a2-20.json").read_text())
+    blocks = [i for i in a2["editorial"]["issues"] if i["severity"] == "block"]
+    assert blocks and all(i["by"] == "rules" and "about forty percent" in i["problem"].lower() for i in blocks)
+    # "...getting to work on time and not." ends a sentence: no false "ends on not" hold
+    assert not any("ends on" in i["problem"] for i in a2["editorial"]["issues"])
     plan = json.loads(job.p("editplans", "a1-20_9x16.json").read_text())
+    # the speaker is identified on screen, after the title card
+    lt = [g for g in plan["graphics"] if g["type"] == "lower_third"]
+    hook = [g for g in plan["graphics"] if g["type"] == "hook_text"]
+    assert lt and hook and lt[0]["t0"] >= hook[0]["t1"] and lt[0]["t1"] - lt[0]["t0"] >= 2.0
     assert plan["schema"] == "edit-plan/1" and plan["clips"][0]["source"] == "interview.mp4"
     assert "/" not in json.dumps(plan["clips"][0]["source"])
     assert job.p("social_copy.md").read_text().count("HELD FOR EDITORIAL REVIEW") == 1
