@@ -509,12 +509,12 @@ def keep_qualifiers(ovs: list[dict], ctx: Ctx, where: str) -> list[str]:
         q = " ".join(lead) or "about"
         if o["type"] == "stat":
             old = _str(o.get("value"))
-            new = f"{q.capitalize()} {old}"
-            if len(new) > 12:  # a stat value has to fit the card: move the qualifier to the label
-                o["label"] = f"{q} {_str(o.get('label'))}".strip()
-                new = old
+            compact = re.sub(r"\s*percent\b", "%", old, flags=re.I)
+            new = f"{q.capitalize()} {compact}"
+            if len(new) > 12:  # a stat value has to fit the card: "~" is the short form of the qualifier
+                new = "~" + compact
             o["value"] = new
-            what = f"stat {old!r} -> {o['value']!r} {o['label']!r}".rstrip()
+            what = f"stat {old!r} -> {new!r}"
         else:
             toks = _str(o.get("text")).split()
             k = next((i for i, t in enumerate(toks) if numbers_in(t)), None)

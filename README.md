@@ -13,10 +13,16 @@ social cuts that lead with what the story left out.
 <p align="center"><sub>A 20 s cut the tool planned, checked and rendered from the synthetic demo. The story it
 started from never mentions the driver shortage.</sub></p>
 
+**The story led with:** "The biggest change is frequency."<br>
+**The cut leads with:** "We're still short eleven of the thirty-two drivers we need to run it." (not in the story)
+
+![The review page: what the story used and what only the interview has, then each cut with its status, findings and beats](docs/review.png)
+
 ![Five frames from the demo cuts: the title card, the speaker's name tag, a stat card, the end card, and a cut held for editorial review with a red band and watermark](docs/frames.png)
 
-All demo footage is drawn by the tool itself (a silhouette on a soft-focus set) and labelled as synthetic. The
-people, outlet and story are fictional. Regenerate the GIF and images with `scripts/make_demo.sh`.
+All demo footage is drawn by the tool itself (a silhouette on a soft-focus set) and every frame carries a
+"Synthetic demo footage" tag. The people, outlet and story are fictional. Regenerate the GIF and images with
+`scripts/make_demo.sh`.
 
 ## Why I built this
 
@@ -38,14 +44,17 @@ it changes meaning, no number on screen that isn't in a source, and a visible ho
   errors go back to the model for a repair round. Without a model, a rules-only planner still works.
 - **Checks every cut like a standards editor.** Rules block bites that stop before "unless" or "not", numbers
   that don't trace to a cited source, and title cards that change the facts ("early" for "before launch"); a
-  model review reads each cut in context. Estimates can't become facts on screen ("about forty percent" stays
-  "about 40%"), and the reporter's question can't be the hook. Held cuts render with a red review band until
-  an editor approves them.
+  model review reads each cut in context. Estimates can't become facts on screen: a card that drops the
+  speaker's "about" gets it back in code ("40%" becomes "About 40%"), and a title that overstates it ("Most
+  riders") holds the cut. The reporter's question can't be the hook, and neither can an answer whose question
+  was dropped ("Yes, but only if...") or a clause that leans on the sentence before it ("Unless we hire
+  them..."). Held cuts render with a red review band until an editor approves them.
 - **Renders finished video with ffmpeg.** Word-boundary cuts with fillers, stutters and long pauses
-  tightened; 9:16, 4:5, 1:1 or 16:9 at 1080 wide; burned-in captions that break where phrases break and pick
-  out the word being spoken; a name tag for every named speaker (moved to their next bite if the title card
+  tightened, and a punch-in on every new bite so edits read as edits; 9:16 (1080x1920), 4:5, 1:1 or 16:9
+  (1920x1080); burned-in captions that break where phrases break, pick out the word being spoken and show
+  numbers the way the cards do ("11 of the 32"); a name tag for every named speaker (moved to their next bite if the title card
   leaves no room, and flagged if it still can't fit); one graphic on screen at a time; the outlet's mark and
-  an end card pointing back to the full story; two-pass loudness to -14 LUFS / -1 dBTP; measured QC; a cover
+  an end card pointing back to the full story; an optional fixed source tag ("Courtesy WXYZ"); two-pass loudness to -14 LUFS / -1 dBTP; measured QC; a cover
   frame.
 - **Hands off cleanly.** A review page that works on a phone (a strip of the interview showing what the story
   used and what each cut takes, then each cut with its findings, fixes, graphics
@@ -82,11 +91,13 @@ uv run pytest                    # unit tests + end-to-end renders on synthetic 
 ```
 
 The demo uses no real footage: drawn interview plates, a tone per spoken word, and a fictional transit story.
-It renders two 1080x1920 cuts in about 15 to 25 seconds, depending on the machine. The `--replay` flag feeds the planner and reviewer canned
+It renders two 1080x1920 cuts in about 15 to 30 seconds, depending on the machine. The `--replay` flag feeds the planner and reviewer canned
 model replies so the demo runs without an API key. Those replies are hand-written in the shape Claude returns,
 not recorded from a live call, and the first plan reply cites a unit that doesn't exist (`u099`) on purpose, so
 you can watch validation send it back for a repair round. The editorial hold on the second cut comes from the
-rule checks, not the replay: its stat card says "40%" where the speaker said "about forty percent". Drop
+rule checks, not the replay: its title card says "Most riders have no car" where the speaker said "about
+forty percent". The replayed plan's stat card also says "40%"; the planner restores "About 40%" itself and
+lists that in the cut's planner notes. Drop
 `--replay` to see the rules-only fallback planner: `uv run s2s demo --fresh`. Open the review page in any
 browser.
 
@@ -116,33 +127,39 @@ uv run s2s doctor
 ```
 
 Transcripts: whisper / WhisperX / faster-whisper JSON, Deepgram, AssemblyAI, Rev, SRT, VTT, timestamped or
-plain TXT, DOCX. A plain-text transcript, or none at all, needs the optional speech-recognition extra
+plain TXT, DOCX. Caption files only time each cue, not each word, so for SRT/VTT the tool finds the pauses in
+the audio and moves every sentence end onto one before cutting there; the review page says how many it found. A plain-text transcript, or none at all, needs the optional speech-recognition extra
 (`uv sync --extra asr`), which supplies word timings. Stories: URL, HTML, Markdown, TXT, DOCX.
 
 ## Results so far
 
-These are runs on the synthetic demo only. I haven't yet run it on real public footage for this README.
+**Tried on real footage: not yet.** Everything below is synthetic: the drawn demo, and a second fictional
+interview voiced with macOS `say` and transcribed as an SRT. Running it on public-domain footage is the next
+thing I want to add here.
 
 | Run | Time end to end | What came out |
 | --- | --- | --- |
-| Offline demo (`--replay`, rules + replayed replies) | 15 to 25 s on an M-series Mac | 2 cuts at 1080x1920, -14.0 LUFS; 1 ready, 1 held by the estimate-as-fact rule |
-| Local model, `--llm ollama --model qwen3.5:9b`, three runs back to back | 1 min 43 s, 1 min 8 s, 1 min 15 s | 2 cuts every run, each after 2 repair rounds. Run 1: 1 held, 1 with notes. Run 2: 1 held, 1 with notes. Run 3: both held |
+| Offline demo (`--replay`, rules + replayed replies) | 15 to 30 s on an M-series Mac | 2 cuts at 1080x1920, -14.0 LUFS; 1 ready, 1 held by the overstatement rule |
+| Local model, `--llm ollama --model qwen3.5:9b`, demo inputs, 30 s targets, two runs (this version) | 10 min 7 s, 4 min 1 s | 2 cuts each run. Run 1: 1 ready, 1 with notes. Run 2: both with notes (both under the allowed length). Nothing held |
+| Same model, the `say`-voiced library interview from an SRT (this version) | 2 min 32 s | 15 of 16 sentence ends snapped onto pauses; 2 cuts, 1 held for a title card that said "most", 1 with notes |
+| Same model, demo inputs, three runs (previous version) | 1 min 43 s, 1 min 8 s, 1 min 15 s | 2 cuts every run; 5 of the 6 held or with notes, mostly for "40%" where the speaker said "about forty percent" |
 | Rules only (`--llm none`) | about 15 s | usable starting points, flagged as not air-ready |
 
-Those qwen times were on a Mac shared with other jobs, after this round of fixes. Before them, a run of the same
-command took 7 min 37 s and kept only one cut: the model cited two units that weren't next to each other, or
-a trim phrase from the wrong line, and the repair rounds never fixed it. The planner now repairs those slips
-itself (splitting the beat, or playing the whole line) and tells the model in the repair round.
+The Mac was shared with other jobs for all of these, so the times swing: in the 10-minute run, one planning
+call alone took over 8 minutes.
 
-What the local model got right and wrong is the useful part. In all three runs it led one cut with the driver
-shortage, which is the edit I'd want, and in two it built the other cut around the forty percent of riders
-without a car, which the story didn't have. It also kept writing exact figures for the speaker's estimates
-("60 applications" for "about sixty", "40% have no car" for "about forty percent"). Those cuts were held, which
-is why most of the holds above exist. In one run it used a line the story had already quoted and put "Car-free
-riders win" on screen; the rules flagged the first and the model review held the second. Earlier runs opened a
-cut on "Honestly, no, not yet." and put "$8 weeks" on a stat card; both are now checks. A 9B model plans worse
-than Claude would, so treat its cuts as drafts that the checks keep honest. I have not measured the Claude path
-on this demo because I ran these without an API key.
+What changed between the two sets of qwen runs is the useful part. The 9B model still drops "about" from
+almost every estimate, but the planner now puts the qualifier back on the card in code and says so in the
+cut's notes, instead of holding the cut, so the earlier runs' most common hold is gone. One run showed my
+first version of that repair was wrong for long values ("40 percent" became a garbled label); it now writes
+"About 40%" or "~40%". The model also opened a cut on "Unless we hire them by February..." without the line
+before it; the new dependent-opener check sent that back, and the repair round fixed it. On the library
+interview it wrote "Sunday closes hurt kids most" where the speaker said Sunday is the busiest day for kids
+and a third of checkouts happen then; the rules held that cut. Every run led one cut with material the
+story didn't have (the driver shortage; the Sunday checkouts). Its cuts often land under the target length
+and sometimes play bites out of order, which the notes flag. A 9B model plans worse than Claude would, so treat
+its cuts as drafts that the checks keep honest. I have not measured the Claude path because I ran these
+without an API key.
 
 ## How it works
 
@@ -183,7 +200,7 @@ More detail on the checks: [docs/editorial.md](docs/editorial.md). Drive/n8n int
   replay provider makes model runs reproducible offline.
 - ffmpeg/ffprobe for every cut, reframe, overlay, loudness pass and measurement.
 - Optional: faster-whisper for transcription and alignment.
-- pytest (86 tests, including end-to-end renders and a re-render after approval), ruff, GitHub Actions.
+- pytest (100 tests, including end-to-end renders and a re-render after approval), ruff, GitHub Actions.
 
 ```
 src/story_to_social/
@@ -205,6 +222,14 @@ customer interview plus the case study gives the quotes the case study left on t
 takes any text, and the house rules (name tags, caption spellings, brand colour, which claims need a source)
 live in one YAML file.
 
+## Want this for your team?
+
+I adapt this to a team's own footage, style guide and publishing setup. A typical first deliverable outside
+news: a recorded webinar plus the recap post becomes three 30-second clips with captions, a name tag and post
+copy, each checked against the post so nothing on screen claims more than the speaker said. In a newsroom it is
+usually the CMS hookup, house graphics and the approval step wired to wherever editors already sign off. The
+way to reach me is through my [GitHub profile](https://github.com/nireson).
+
 ## Adapting it to your shop
 
 What a custom setup usually involves: pulling the story text straight from your CMS instead of a URL,
@@ -224,8 +249,10 @@ a fingerprint today; wiring it to a Slack button or a CMS field is a small job.
 - The rules-only planner is a fallback for smoke tests and outages; its cuts are a starting point, not
   air-ready.
 - English-centric text rules (stopwords, number words, qualifiers).
-- With a cue-timed transcript (SRT/VTT), word timings inside a cue are estimated, so stutters ("we, we
-  asked") stay in the audio and captions. Word-timed JSON or the ASR extra fixes that.
+- With a cue-timed transcript (SRT/VTT), edit points at sentence ends are snapped to pauses in the audio, but
+  words inside a sentence are still estimated: a trim mid-sentence can be a little off, and stutters ("we, we
+  asked") stay in. A noisy room with no clear pauses leaves some edges as estimates, which the cut's notes
+  name. Word-timed JSON or the ASR extra avoids both.
 - The model review is advisory on tone and framing. A small local model's hold only counts when it points at
   text the tool wrote (a card, VO, post copy) or at a line the cut leaves out; otherwise it is a warning.
 

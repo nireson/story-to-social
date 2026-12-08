@@ -656,7 +656,7 @@ def dropped_approximation(text: str, sources: list[str]) -> tuple[str, str] | No
     if not shown:
         return None
     ttoks = [norm_token(x) for x in text.split()]
-    if any(t in APPROX for t in ttoks) or any(pair in APPROX2 for pair in itertools.pairwise(ttoks)):
+    if "~" in text or any(t in APPROX for t in ttoks) or any(pair in APPROX2 for pair in itertools.pairwise(ttoks)):
         return None  # the card keeps a qualifier
     for src in sources:
         raw = (src or "").split()

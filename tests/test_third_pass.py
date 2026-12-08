@@ -105,6 +105,10 @@ def test_qualifier_is_put_back_on_the_card(cfg: dict) -> None:
     ovs = [{"type": "stat", "value": "60", "label": "applications", "sources": ["u005"]}]
     notes = keep_qualifiers(ovs, ctx, "cut a1-15")
     assert ovs[0]["value"] == "About 60" and "kept the speaker's qualifier" in notes[0]
+    # too long for the card with the word: the short form, never a garbled label
+    ovs = [{"type": "stat", "value": "60 applications", "label": "since January", "sources": ["u005"]}]
+    keep_qualifiers(ovs, ctx, "cut a1-15")
+    assert ovs[0]["value"] == "~60 applications" and ovs[0]["label"] == "since January"
 
 
 def test_model_hold_that_names_no_error_is_a_warning() -> None:
