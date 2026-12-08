@@ -28,10 +28,30 @@ from .planner import Ctx, make_plan
 from .render import check_ffmpeg, render_cut
 from .speakers import is_reporter
 from .story import load_story
-from .timeline import build_edl, span_duration
+from .timeline import add_branding, build_edl, span_duration
 from .transcript import load_transcript
 from .units import build_units, fix_words, mark_words
 from .util import S2SError, log, probe, read_json, write_json
+
+
+def guess_reporters(words: list[dict]) -> list[str]:
+    """With no speaker config: a speaker whose sentences are mostly questions, and who isn't the main voice,
+    is almost certainly the interviewer. Their lines are then questions (Q), not NEW material."""
+    sent: dict[str, list[int]] = {}
+    talk: dict[str, int] = {}
+    for w in words:
+        sp = w.get("speaker")
+        if not sp:
+            continue
+        talk[sp] = talk.get(sp, 0) + 1
+        t = str(w.get("text", "")).rstrip()
+        if t.endswith(("?", ".", "!")):
+            q, n = sent.get(sp, [0, 0])
+            sent[sp] = [q + t.endswith("?"), n + 1]
+    if len(talk) < 2:
+        return []
+    main = max(talk, key=lambda k: talk[k])
+    return sorted(sp for sp, (q, n) in sent.items() if sp != main and q >= 1 and q / n >= 0.5)
 
 
 def now() -> str:
@@ -39,8 +59,12 @@ def now() -> str:
 
 
 class Job:
-    def __init__(self, job_dir: str | Path, cfg: dict[str, Any], replay: str | None = None):
+    def __init__(
+        self, job_dir: str | Path, cfg: dict[str, Any], replay: str | None = None, shown_as: str | None = None
+    ):
         self.dir = Path(job_dir).expanduser().resolve()
+        # the job path as the user typed it, for commands printed on the review page (never absolute)
+        self.shown_as = shown_as if shown_as and not Path(shown_as).is_absolute() else None
         self.dir.mkdir(parents=True, exist_ok=True)
         self.cfg = cfg
         self.meta: dict[str, Any] = read_json(self.dir / "job.json", {"created": now(), "name": self.dir.name})
@@ -99,8 +123,11 @@ class Job:
         st = load_story(story, self.cfg) if story else None
         write_json(self.p("analysis", "story.json"), st)
         if st:
-            log(f'  story: "{st["title"] or "(untitled)"}", {len(st["sentences"])} sentences')
+            n_body = len([x for x in st["sentences"] if not x.get("headline")])
+            log(f'  story: "{st["title"] or "(untitled)"}", {n_body} sentences after the headline')
         self.meta.update(story_title=(st or {}).get("title"), ingested=now())
+        if self.shown_as:
+            self.meta["shown_as"] = self.shown_as
         self.save_meta()
 
     def analyze(self) -> None:
@@ -108,6 +135,14 @@ class Job:
         story = read_json(self.p("analysis", "story.json"))
         brand = self.cfg["brand"]
         reporters = {str(s).lower() for s in {w.get("speaker") for w in words} if s and is_reporter(s, brand)}
+        if not reporters:
+            guess = guess_reporters(words)
+            if guess:
+                reporters = {g.lower() for g in guess}
+                log(
+                    f"  {', '.join(guess)} mostly asks questions: treated as the reporter (set brand.speakers."
+                    f"{guess[0]}.is_reporter in your config to make it explicit)"
+                )
         units = build_units(words, self.cfg, reporters)
         for u in units:
             u["dur_tight"] = round(span_duration(words, u["w0"], u["w1"], self.cfg["edit"]), 2)
@@ -167,6 +202,8 @@ class Job:
     def review(self) -> list[dict]:
         ctx = self.ctx()
         cuts = self.cuts()
+        if self.cfg["editorial"].get("llm_review", True) and not self.llm.available:
+            log("editorial: model review skipped (no model backend); rule checks only")
         editorial.review_cuts(cuts, ctx)
         for c in cuts:
             write_json(self.p("cuts", f"{c['id']}.json"), c)
@@ -187,7 +224,7 @@ class Job:
             if only and c["id"] not in only:
                 continue
             for aspect in aspects or self.cfg["plan"]["aspects"]:
-                edl = build_edl(c, words, self.cfg, video, dur)
+                edl = add_branding(build_edl(c, words, self.cfg, video, dur), self.cfg, self.meta.get("story_title"))
                 log(f"render: {c['id']} {aspect} ({edl['duration']:.1f}s)")
                 r = render_cut(edl, c, self.cfg, aspect, out_dir, editorial.held(c))
                 key = f"{c['id']}_{aspect}"
@@ -198,9 +235,14 @@ class Job:
                     "editorial": "approved" if ed.get("approved") else ed.get("status"),
                     "held": editorial.held(c),
                     "graphics": [
-                        {k: o.get(k) for k in ("type", "text", "value", "label", "speaker", "t0", "t1", "auto")}
+                        {
+                            k: o.get(k)
+                            for k in ("type", "text", "value", "label", "speaker", "t0", "t1", "auto", "moved")
+                        }
                         for o in edl["overlays"]
+                        if o["type"] != "bug"
                     ],
+                    "speech_s": edl.get("speech_s"),
                     "rendered": now(),
                 }
                 export.edit_plan(
@@ -213,9 +255,39 @@ class Job:
                 )
                 if r["qc"]["status"] != "pass":
                     log(f"  QC: {'; '.join(r['qc']['problems'])}")
+            self._note_missing_ids(c, index)
         self.meta["renders"] = index
         self.save_meta()
         return index
+
+    def _note_missing_ids(self, c: dict, index: dict[str, dict]) -> None:
+        """A named speaker whose name tag found no slot in a render: say so on the cut, don't ship it quietly."""
+        planned = {o.get("speaker") for o in c.get("overlays", []) if o["type"] == "lower_third"}
+        renders = [r for k, r in index.items() if k.startswith(c["id"] + "_")]
+        missing = sorted(
+            str(sp)
+            for sp in planned
+            if sp
+            and any(
+                not any(g["type"] == "lower_third" and g.get("speaker") == sp for g in r["graphics"]) for r in renders
+            )
+        )
+        ed = c.setdefault("editorial", {"status": "ok", "issues": []})
+        ed["issues"] = [i for i in ed.get("issues", []) if i.get("kind") != "name tag"]
+        for sp in missing:
+            ed["issues"].append(
+                {
+                    "severity": "warn",
+                    "kind": "name tag",
+                    "by": "system",
+                    "problem": f"{sp} is never identified on screen: the name tag found no free slot in at "
+                    "least one render (the title card and other graphics filled the bites)",
+                    "fix": "lengthen the first bite, drop the stat card, or add a name tag on a later beat",
+                }
+            )
+        if missing and ed.get("status") == "ok":
+            ed["status"] = "warn"
+        write_json(self.p("cuts", f"{c['id']}.json"), c)
 
     def export(self) -> Path:
         cuts = self.cuts()
@@ -226,6 +298,7 @@ class Job:
             self.p("vo_script.md").write_text(script, encoding="utf-8")
         job = {
             "name": self.meta.get("name", self.dir.name),
+            "path": self.shown_as or self.meta.get("shown_as") or self.dir.name,
             "format": self.meta.get("format", ""),
             "format_reasons": self.meta.get("format_reasons", []),
             "planner": self.meta.get("planner", ""),
@@ -236,6 +309,7 @@ class Job:
             "video_name": self.meta.get("video_name", ""),
             "duration": self.meta.get("duration"),
             "brand": self.cfg.get("brand") or {},
+            "tolerance": self.cfg["plan"]["duration_tolerance"],
             "run_seconds": self.meta.get("run_seconds"),
         }
         return export.review_html(
@@ -249,8 +323,13 @@ class Job:
             words=read_json(self.p("analysis", "words.json")),
         )
 
+    def save_config(self) -> None:
+        """The job's own config, so approve/recheck/render later use the same brand, speakers and targets."""
+        write_json(self.p("config.json"), self.cfg)
+
     def run(self, video: str, transcript: str | None, story: str | None, render: bool = True) -> Path:
         t0 = time.time()
+        self.save_config()
         self.meta.pop("fallback_reason", None)
         self.preflight()
         self.ingest(video, transcript, story)

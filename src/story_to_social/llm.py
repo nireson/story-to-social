@@ -237,7 +237,7 @@ def make_provider(cfg: dict[str, Any], replay: str | None = None) -> Provider | 
                     "--llm anthropic needs ANTHROPIC_API_KEY (see .env.example); use --llm ollama for a local model "
                     "or --llm none for rules only"
                 )
-            log("  ANTHROPIC_API_KEY is not set: planning with rules only (set it, or use --llm ollama)")
+            log("  ANTHROPIC_API_KEY is not set: no model calls this run, rules only (set it, or use --llm ollama)")
             return None
         return AnthropicProvider(s["model"], int(s["max_tokens"]), float(s["timeout_s"]))
     if prov == "ollama":

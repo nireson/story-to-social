@@ -38,7 +38,18 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("-q", "--quiet", action="store_true", help="only print the summary")
 
 
-def _cfg(a: argparse.Namespace, extra_sets: list[str] | None = None) -> dict:
+def _job_cfg(a: argparse.Namespace) -> dict:
+    """A job's own saved config (brand, speakers, targets, render settings), with this command's
+    --config/--set on top. Without it a re-render would lose name tags and the outlet name."""
+    from .util import read_json
+
+    base = read_json(Path(a.job).expanduser() / "config.json", None)
+    if base is None and not (Path(a.job).expanduser() / "job.json").exists():
+        raise S2SError(f"{a.job} is not a job folder (no job.json); run `s2s run ... --job {a.job}` first")
+    return _cfg(a, base=base)
+
+
+def _cfg(a: argparse.Namespace, extra_sets: list[str] | None = None, base: dict | None = None) -> dict:
     sets = list(extra_sets or []) + list(a.set)
     if a.llm:
         sets.append(f"llm.provider={a.llm}")
@@ -46,12 +57,12 @@ def _cfg(a: argparse.Namespace, extra_sets: list[str] | None = None) -> dict:
             sets.append("llm.require=true")
     if a.model:
         sets.append(("llm.ollama_model=" if a.llm == "ollama" else "llm.model=") + a.model)
-    return load_config(a.config, sets)
+    return load_config(a.config, sets, base=base)
 
 
 def cmd_run(a: argparse.Namespace) -> int:
     cfg = _cfg(a)
-    job = Job(a.job, cfg, replay=a.replay)
+    job = Job(a.job, cfg, replay=a.replay, shown_as=a.job)
     review = job.run(a.video, a.transcript, a.story, render=not a.no_render)
     _summary(job, review)
     return 0
@@ -70,21 +81,24 @@ def cmd_demo(a: argparse.Namespace) -> int:
         a.llm = "anthropic" if os.environ.get("ANTHROPIC_API_KEY") else "none"
     # full 1080x1920 deliverables; veryfast keeps the demo quick
     cfg = _cfg(a, ["render.preset=veryfast", "plan.angles=2", "plan.targets=[20]"])
-    job = Job(out / "job", cfg, replay=a.replay)
+    job = Job(out / "job", cfg, replay=a.replay, shown_as=str(Path(a.out) / "job"))
     review = job.run(str(inp["video"]), str(inp["transcript"]), str(inp["story"]))
     _summary(job, review)
     return 0
 
 
 def cmd_render(a: argparse.Namespace) -> int:
-    job = Job(a.job, _cfg(a), replay=a.replay)
-    job.render(only=a.cuts.split(",") if a.cuts else None, aspects=a.aspects.split(",") if a.aspects else None)
+    from .config import check_aspects
+
+    aspects = check_aspects(a.aspects.split(","), "--aspects") if a.aspects else None
+    job = Job(a.job, _job_cfg(a), replay=a.replay, shown_as=a.job)
+    job.render(only=a.cuts.split(",") if a.cuts else None, aspects=aspects)
     _summary(job, job.export())
     return 0
 
 
 def cmd_recheck(a: argparse.Namespace) -> int:
-    job = Job(a.job, _cfg(a), replay=a.replay)
+    job = Job(a.job, _job_cfg(a), replay=a.replay, shown_as=a.job)
     for c in job.review():
         print(f"{c['id']}: {c['editorial']['status']}" + (" (approved)" if c["editorial"].get("approved") else ""))
     job.export()
@@ -92,7 +106,7 @@ def cmd_recheck(a: argparse.Namespace) -> int:
 
 
 def cmd_approve(a: argparse.Namespace) -> int:
-    job = Job(a.job, _cfg(a))
+    job = Job(a.job, _job_cfg(a), shown_as=a.job)
     cut = job.approve(a.cut, a.by, a.note or "")
     job.export()
     print(f"{cut['id']} approved by {a.by}. Re-render it to remove the review band: s2s render {a.job} --cuts {a.cut}")

@@ -64,7 +64,15 @@ DEFAULTS: dict[str, Any] = {
         "highlight_color": "",  # default: the brand accent
         "fixes": {},
     },
-    "graphics": {"max_per_30s": 3, "hook_text_s": 2.6, "subject_s": 2.8, "stat_s": 2.6, "lower_third_s": 3.2},
+    "graphics": {
+        "max_per_30s": 3,
+        "hook_text_s": 2.6,
+        "subject_s": 2.8,
+        "stat_s": 2.6,
+        "lower_third_s": 3.2,
+        "end_card_s": 2.5,  # closing slate (outlet, headline, brand.site); 0 = none
+        "outlet_mark": True,  # brand.name as a small mark, top right
+    },
     "render": {
         "width": 1080,  # output width; height follows the aspect
         "layout": "crop",  # crop = full-bleed centre crop | fit = whole frame over a blurred fill
@@ -80,7 +88,9 @@ DEFAULTS: dict[str, Any] = {
         "reporter": {"name": "", "title": ""},
         "speakers": {},  # transcript label -> {name, title, is_reporter}
         "accent": "#E4572E",
+        "site": "",  # shown on the end card: "Full story at <site>"
         "hashtags": [],
+        "extra_hashtags": False,  # allow model hashtags beyond this list
     },
 }
 
@@ -192,8 +202,33 @@ def apply_set(cfg: dict[str, Any], expr: str) -> None:
     node[parts[-1]] = value
 
 
-def load_config(paths: list[str | Path] | None = None, sets: list[str] | None = None) -> dict[str, Any]:
-    cfg = copy.deepcopy(DEFAULTS)
+ASPECTS = ("9x16", "4x5", "1x1", "16x9")
+
+
+def check_aspects(aspects: Any, where: str = "plan.aspects") -> list[str]:
+    items = aspects if isinstance(aspects, list) else [aspects]
+    bad = [a for a in items if str(a) not in ASPECTS]
+    if bad or not items:
+        raise S2SError(
+            f"{where}: unknown aspect {', '.join(map(str, bad)) or '(none)'}; use one of {', '.join(ASPECTS)}"
+        )
+    return [str(a) for a in items]
+
+
+def validate(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Checks that would otherwise fail late, after minutes of model time."""
+    cfg["plan"]["aspects"] = check_aspects(cfg["plan"]["aspects"])
+    bad = [t for t in cfg["plan"]["targets"] if not 5 <= float(t) <= 600]
+    if bad or not cfg["plan"]["targets"]:
+        raise S2SError(f"plan.targets: lengths must be 5-600 seconds, got {cfg['plan']['targets']}")
+    return cfg
+
+
+def load_config(
+    paths: list[str | Path] | None = None, sets: list[str] | None = None, base: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Defaults, then `base` (a job's saved config), then YAML files, then --set overrides."""
+    cfg = deep_merge(DEFAULTS, base) if base else copy.deepcopy(DEFAULTS)
     for p in paths or []:
         path = Path(p).expanduser()
         if not path.exists():
@@ -210,4 +245,4 @@ def load_config(paths: list[str | Path] | None = None, sets: list[str] | None = 
         cfg = deep_merge(cfg, data)
     for s in sets or []:
         apply_set(cfg, s)
-    return cfg
+    return validate(cfg)

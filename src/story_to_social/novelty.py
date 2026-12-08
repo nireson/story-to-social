@@ -113,11 +113,14 @@ def score(units: list[dict], story: dict | None, cfg: dict, llm=None) -> dict:
             r["novelty"] = round(1 - r["coverage"], 3)
     # optional LLM adjudication of the borderline band
     if llm is not None and llm.available and cfg["analysis"].get("llm_adjudicate"):
-        border = [
+        border = [  # the reporter's questions are never material, so never worth a model call
             u
             for u in units
-            if res[u["id"]]["label"] == "partial"
-            or (res[u["id"]]["label"] == "new" and (res[u["id"]]["coverage"] or 0) >= th["partial"] * 0.6)
+            if not u.get("reporter")
+            and (
+                res[u["id"]]["label"] == "partial"
+                or (res[u["id"]]["label"] == "new" and (res[u["id"]]["coverage"] or 0) >= th["partial"] * 0.6)
+            )
         ]
         if border:
             _adjudicate(border[:120], story, res, llm, th)
