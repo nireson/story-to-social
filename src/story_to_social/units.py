@@ -70,23 +70,103 @@ def join_split_numbers(words: list[dict]) -> list[dict]:
     return out
 
 
+_EDGE = re.compile(r"^([\"'(\[]*)(.*?)([.,!?;:\"')\]]*)$")
+
+
+def _tok(t: str) -> str:
+    return re.sub(r"[^\w'-]", "", t.lower()).strip("'-")
+
+
+def _phrases(raw) -> list[list[str]]:
+    items = raw if isinstance(raw, list) else [raw] if raw else []
+    return [p for p in ([_tok(t) for t in str(x).split()] for x in items) if p and all(p)]
+
+
+_SCALE = {"hundred", "thousand", "million", "billion", "trillion"}
+_COUNTISH = {"a", "one", "few", "several", "many", "couple", "dozen", "per", "of"}
+
+
+def _countish(tok: str) -> bool:
+    return bool(re.match(r"^[$\d]", tok)) or tok in _COUNTISH or _numeric(tok)
+
+
 def fix_words(words: list[dict], cfg: dict) -> list[dict]:
-    """Spell names the way the newsroom does everywhere downstream (planner, editorial review, captions):
-    single-word captions.fixes ("zika" -> "Zeekr") are applied to the words, keeping punctuation.
-    Multi-word fixes are applied to caption text only."""
-    fixes = {
-        str(a).lower(): str(b)
-        for a, b in ((cfg.get("captions") or {}).get("fixes") or {}).items()
-        if len(str(a).split()) == 1 and len(str(b).split()) == 1
-    }
-    if not fixes:
-        return words
-    out = []
-    for w in words:
-        m = re.match(r"^([\"'(\[]*)([\w'-]+?)([.,!?;:\"')\]]*)$", w.get("text", ""))
-        if m and m.group(2).lower() in fixes:
-            w = dict(w, text=m.group(1) + fixes[m.group(2).lower()] + m.group(3))
-        out.append(w)
+    """Spell names and fix mis-heard captions the way the newsroom does, everywhere downstream (novelty,
+    planner, editorial review, captions, cards). captions.fixes maps a word or phrase as the captions have
+    it to what was said ("lanner" -> "lander", "power decent" -> "powered descent"); a phrase can become
+    more or fewer words, and the new words share the old words' time. Matching ignores case and
+    punctuation; the punctuation around the phrase is kept.
+
+    captions.unclear lists phrases nobody can fix from the tape ("tank wanties"): those words are flagged,
+    the planner won't use a line that holds one, and a cut that plays one is held."""
+    ccfg = cfg.get("captions") or {}
+    fixes = []
+    for a, b in (ccfg.get("fixes") or {}).items():
+        src = [_tok(t) for t in str(a).split()]
+        if src and all(src) and str(b).strip():
+            fixes.append((src, str(b).split()))
+    fixes.sort(key=lambda f: -len(f[0]))  # longest phrase first: "power decent" before "decent"
+    unclear = _phrases(ccfg.get("unclear"))
+    out: list[dict] = []
+    i, n = 0, len(words)
+    toks = [_tok(w.get("text", "")) for w in words]
+    while i < n:
+        hit = None
+        for src, dst in fixes:
+            k = len(src)
+            if toks[i : i + k] == src and len({w.get("speaker") for w in words[i : i + k]}) == 1:
+                hit = (k, dst)
+                break
+        if not hit:
+            out.append(words[i])
+            i += 1
+            continue
+        k, dst = hit
+        span = words[i : i + k]
+        lead = _EDGE.match(span[0]["text"]).group(1)
+        trail = _EDGE.match(span[-1]["text"]).group(3)
+        t0, t1 = float(span[0]["start"]), float(span[-1]["end"])
+        weights = [len(t) + 2 for t in dst]
+        tot = sum(weights)
+        cap = i == 0 or ends_sentence(words[i - 1].get("text", ""))  # sentence start: keep the capital
+        t = t0
+        for j, txt in enumerate(dst):
+            base = span[0] if j == 0 else span[-1] if j == len(dst) - 1 else {}
+            w = {k2: v for k2, v in base.items() if k2 not in ("text", "start", "end")}
+            if not base:
+                w = {k2: span[0][k2] for k2 in ("speaker", "caps", "est") if k2 in span[0]}
+            if j == 0 and len(dst) > 1:
+                w.pop("cue_end", None)
+                w.pop("snap_end", None)
+            if j == len(dst) - 1 and len(dst) > 1:
+                w.pop("cue_start", None)
+                w.pop("snap_start", None)
+            if j == 0 and cap and txt[:1].islower():
+                txt = txt[:1].upper() + txt[1:]
+            d = (t1 - t0) * weights[j] / tot
+            w.update(
+                text=(lead if j == 0 else "") + txt + (trail if j == len(dst) - 1 else ""),
+                start=round(t, 3),
+                end=round(t1 if j == len(dst) - 1 else t + d * 0.95, 3),
+                fixed=True,
+            )
+            out.append(w)
+            t += d
+        i += k
+    toks = [_tok(w.get("text", "")) for w in out]
+    for j, t in enumerate(toks):
+        # live captions drop numbers: "THAT IS THOUSAND MILES" was "that's about 600,000 miles". A scale word
+        # with no number before it can't be put on screen or into a caption as said.
+        if t in _SCALE and (j == 0 or not _countish(toks[j - 1])):
+            for w in out[max(0, j - 1) : j + 2]:
+                w["unclear"] = True
+    if unclear:
+        for ph in unclear:
+            k = len(ph)
+            for j in range(len(out) - k + 1):
+                if toks[j : j + k] == ph:
+                    for w in out[j : j + k]:
+                        w["unclear"] = True
     return out
 
 
@@ -313,6 +393,7 @@ def build_units(words: list[dict], cfg: dict, reporter_labels: set[str] | None =
         real = [w for w in g if not w.get("filler") and not w.get("repeat")]
         # a stumble left in (a broken-off word outside an abandoned first attempt): this take is flubbed
         flubbed = any(w.get("junk") and not w.get("restart") for w in g)
+        unclear = " ".join(w["text"] for w in g if w.get("unclear"))
         if not real:
             continue
         text = " ".join(w["text"] for w in g)
@@ -334,6 +415,7 @@ def build_units(words: list[dict], cfg: dict, reporter_labels: set[str] | None =
             "numbers": numbers_in(clean, significant=True),
             "complete": ends_sentence(real[-1]["text"]) and not (g[-1].get("junk") and not g[-1].get("restart")),
             "flubbed": flubbed,
+            "unclear": unclear,  # caption words marked as mis-heard (captions.unclear); never played
             "timing_uncertain": len(real) >= 3 and sum(1 for w in real if w.get("interpolated")) / len(real) > 0.3,
             "reporter": bool(reporter_labels and spk and str(spk).lower() in reporter_labels),
             # cue-timed transcript and no pause found in the audio at this edge: the edit point is a guess

@@ -64,7 +64,8 @@ DEFAULTS: dict[str, Any] = {
         "highlight": True,  # colour the word being spoken
         "numerals": True,  # "eleven of the thirty-two" -> "11 of the 32", matching the cards
         "highlight_color": "",  # default: the brand accent
-        "fixes": {},
+        "fixes": {},  # caption text -> what was said: names, spellings, mis-hearings ("lanner": "lander")
+        "unclear": [],  # mis-heard phrases nobody can fix from the tape: lines holding one are never used
     },
     "graphics": {
         "max_per_30s": 3,
@@ -74,6 +75,9 @@ DEFAULTS: dict[str, Any] = {
         "lower_third_s": 3.2,
         "end_card_s": 2.5,  # closing slate (outlet, headline, brand.site); 0 = none
         "outlet_mark": True,  # brand.name as a small mark, top right
+        # where stat and text cards sit: upper (clear of captions) | lower (just above the captions, where the
+        # name tag goes; for tight head-and-shoulders shots, where the upper band covers the face)
+        "card_band": "upper",
     },
     "render": {
         "width": 1080,  # short edge in pixels: 9x16 -> 1080x1920, 1x1 -> 1080x1080, 16x9 -> 1920x1080
@@ -92,6 +96,9 @@ DEFAULTS: dict[str, Any] = {
         "speakers": {},  # transcript label -> {name, title, is_reporter}
         "accent": "#E4572E",
         "site": "",  # shown on the end card: "Full story at <site>"
+        # source credit and terms, small at the foot of the end card, in the review page and social_copy.md:
+        # "Video: NASA/JSC. NASA does not endorse this edit."
+        "credit": "",
         "badge": "",  # a fixed tag top left on every frame: "Courtesy WXYZ", "File video", "Synthetic demo footage"
         "hashtags": [],
         "extra_hashtags": False,  # allow model hashtags beyond this list
@@ -118,6 +125,7 @@ OPTIONAL = {
     ("plan", "max_speech_share"),
     ("plan", "max_interview_share"),
     ("brand", "logo"),
+    ("brand", "headline"),
 }
 
 

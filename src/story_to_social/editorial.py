@@ -24,6 +24,12 @@ from .textnorm import (
 from .util import log, tc, text_fingerprint
 
 COND = {"if", "unless", "whether"}
+# a speaker demonstrating with their hands or a model: the words alone don't say what happened
+GESTURE = re.compile(
+    r"\b(like this|like that|this way|that way|this direction|right here|over here|this much|this big|"
+    r"you can see (?:here|this|that)|as you can see)\b",
+    re.I,
+)
 CONTRAST = {"but", "however", "although", "though", "yet"}
 
 
@@ -141,6 +147,29 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                     f"the speaker stumbles in this bite ('{around}')",
                     "use another take of the line or trim before the stumble",
                 )
+            garbled = [w["text"] for w in words[w0 : w1 + 1] if w.get("unclear")]
+            if garbled:
+                add(
+                    "block",
+                    "captions",
+                    bi,
+                    f"this bite plays caption words marked as mis-heard ('{' '.join(garbled)}'); "
+                    "they would be burned into the video as written",
+                    "listen to the tape and add a captions.fixes entry, or use another line",
+                )
+            if bi == 0 or (bi == 1 and beats[0]["type"] != "sot"):
+                spoken = " ".join(w["text"] for w in words[w0 : min(w1, w0 + 14) + 1])
+                gm = GESTURE.search(spoken)
+                if gm:
+                    add(
+                        "warn",
+                        "meaning",
+                        bi,
+                        f"the hook leans on something the speaker shows rather than says ('{gm.group(0)}'): "
+                        f'"{spoken}"',
+                        "check the picture carries it (a hand or a model in frame), or open on a line that "
+                        "stands on its own",
+                    )
             spk = words[w1].get("speaker")
             last = norm_token(words[w1]["text"])
             hard_stop = ends_sentence(words[w1]["text"])
@@ -295,6 +324,16 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 )
             if m["rounded"]:
                 add("warn", "fact", bi, f"VO numbers {m['rounded']} are rounded from the source")
+    named = unverified_names(cut, ctx)
+    for o, who in named:
+        add(
+            "block",
+            "identity",
+            o.get("beat"),
+            f'{_card(o)} "{o.get("text", "")}" names {who}, but nothing in the job says who is speaking: the '
+            "captions carry no names and no speaker is set in brand.speakers",
+            f"confirm it is {who} on screen and add them under brand.speakers, or take the name off the card",
+        )
     for o in cut.get("overlays", []):
         if o["type"] == "lower_third":
             continue
@@ -563,6 +602,62 @@ def order_issues(cut: dict, ctx) -> list[tuple]:
     return out
 
 
+# post-copy words that promise more than a speaker usually said ("New telemetry reveals the true orientation")
+OVERCLAIM = re.compile(
+    r"\b(reveals?|revealed|true|truth|secrets?|shocking|exclusive|confirms?|confirmed|proves?|proven|"
+    r"breaking|hidden|bombshell|stunning|finally|never[- ]before[- ]seen|game[- ]chang\w*)\b",
+    re.I,
+)
+
+
+def _hashtag_words(tag: str) -> list[str]:
+    """#MoonLanding -> [moonlanding, moon, landing]. A tag with a one- or two-letter part (#SpaceX) is a
+    name, not words: only the whole tag counts -> [spacex]."""
+    body = tag.lstrip("#")
+    parts = re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+", body)
+    if any(len(p) < 3 and not p.isdigit() for p in parts):
+        return [body.lower()]
+    return [body.lower(), *[p.lower() for p in parts if not p.isdigit()]]
+
+
+_PERSON = re.compile(
+    r"\bsaid ([A-Z][a-z]+(?: [A-Z]\.)? [A-Z][a-z'\-]+)|([A-Z][a-z]+(?: [A-Z]\.)? [A-Z][a-z'\-]+),? said\b|"
+    r"\b(?:pilot|astronaut|geologist|administrator|director|scientist|engineer|officer|CEO|lead) "
+    r"([A-Z][a-z]+ [A-Z][a-z'\-]+)"
+)
+
+
+def story_people(story: dict | None) -> list[str]:
+    """People the story names as speakers ("said Angela Garcia", "test pilot Nils Larson")."""
+    out: list[str] = []
+    for sent in (story or {}).get("sentences", []):
+        for m in _PERSON.finditer(sent["text"]):
+            name = next(g for g in m.groups() if g)
+            if name not in out:
+                out.append(name)
+    return out
+
+
+def unverified_names(cut: dict, ctx) -> list[tuple[dict, str]]:
+    """Cards that name a person from the story when nothing in the job ties that person to a voice. A small
+    model reads 'test pilot Nils Larson' in the story and writes 'Pilot Nils Larson' over whoever is talking."""
+    brand = ctx.cfg.get("brand") or {}
+    known = " ".join(
+        f"{k} {v.get('name', '')}" for k, v in (brand.get("speakers") or {}).items() if isinstance(v, dict)
+    ).lower()
+    out = []
+    for o in cut.get("overlays", []):
+        if o["type"] in ("lower_third", "stat"):
+            continue
+        text = str(o.get("text") or "")
+        for name in story_people(getattr(ctx, "story", None)):
+            last = name.split()[-1]
+            if re.search(rf"\b{re.escape(last)}\b", text) and last.lower() not in known:
+                out.append((o, name))
+                break
+    return out
+
+
 def social_issues(cut: dict, ctx) -> list[tuple]:
     """Post copy goes out under the outlet's name too: its numbers must trace to the cut or the story."""
     s = cut.get("social") or {}
@@ -584,6 +679,18 @@ def social_issues(cut: dict, ctx) -> list[tuple]:
                     "use the figures the speaker or the story gives",
                 )
             )
+        src_stems = {stem(norm_token(x)) for x in " ".join(srcs).split()}
+        loud = sorted({m.group(0) for m in OVERCLAIM.finditer(t) if stem(m.group(0).lower()) not in src_stems})
+        if loud:
+            out.append(
+                (
+                    "warn",
+                    "fact",
+                    f"{what} says {', '.join(repr(x) for x in loud)}, which neither the speaker nor the story "
+                    f'says: "{t}"',
+                    "describe what the speaker said, in their terms",
+                )
+            )
         mm = MULTIPLIERS.search(t)
         if mm:
             out.append(
@@ -594,6 +701,27 @@ def social_issues(cut: dict, ctx) -> list[tuple]:
                     "state the before and after figures instead",
                 )
             )
+    s_tags = list(s.get("hashtags") or []) + re.findall(r"(?<![\w&])#\w+", s.get("caption") or "")
+    allowed = {str(t).lstrip("#").lower() for t in ((ctx.cfg.get("brand") or {}).get("hashtags") or [])}
+    blob = fold_lower(" ".join(srcs))
+    flat = re.sub(r"[^a-z0-9]", "", blob)
+    have = {stem(norm_token(x)) for x in blob.split()}
+    stray = []
+    for tag in dict.fromkeys(s_tags):
+        words_ = _hashtag_words(tag)
+        if words_[0] in allowed or words_[0] in flat:
+            continue
+        if len(words_) == 1 or not all(stem(w) in have for w in words_[1:]):
+            stray.append(tag)
+    if stray:
+        out.append(
+            (
+                "warn",
+                "fact",
+                f"hashtags {stray} name something neither the cut nor the story mentions",
+                "drop them, or list the outlet's own tags in brand.hashtags",
+            )
+        )
     return out
 
 
@@ -802,6 +930,7 @@ _MEASURE_WORDS = {
     "number", "count", "amount", "budget", "figure", "per", "each", "a", "an", "of", "the", "in", "on", "for",
     "to", "and", "with", "at", "by", "from", "than", "up", "about", "over", "under", "more", "less", "%",
     "percent", "pct", "hr", "hrs", "min", "mins", "yr", "yrs", "wk", "wks", "mo", "k", "m", "mln", "bn",
+    "mph", "kph", "km/h", "mpg", "ft", "lbs",  # unit abbreviations: "mph" is the speaker's "miles per hour"
 }  # fmt: skip
 
 
@@ -886,7 +1015,13 @@ _SCOPE_WHEN = re.compile(
     r"(?:past|near|outside|inside|behind|around) the \w+)\b",
     re.I,
 )
-_UNIT_SHORT = {"hour": ("hr", "/h"), "week": ("wk", "/w"), "year": ("yr", "/y"), "month": ("mo",), "day": ("/d",)}
+_UNIT_SHORT = {
+    "hour": ("hr", "/h", "mph", "kph", "km/h"),
+    "week": ("wk", "/w"),
+    "year": ("yr", "/y"),
+    "month": ("mo",),
+    "day": ("/d",),
+}
 
 
 def _card_clause(text: str, sources: list[str]) -> str | None:

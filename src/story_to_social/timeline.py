@@ -341,6 +341,8 @@ def add_branding(edl: dict, cfg: dict, headline: str | None) -> dict:
         if speech - start > 1.0:
             edl["overlays"].append({"type": "bug", "text": name, "t0": round(start, 3), "t1": round(speech, 3)})
     tail = float(g.get("end_card_s", 0) or 0)
+    # an editor's own end-card line (brand.headline) beats the story's page title
+    headline = str(brand.get("headline") or "").strip() or headline
     if tail > 0 and (name or headline):
         fps = Fraction(edl["fps"])
         frames = round(Fraction(tail).limit_denominator(1000) * fps)
@@ -351,6 +353,7 @@ def add_branding(edl: dict, cfg: dict, headline: str | None) -> dict:
                 "outlet": name,
                 "headline": headline or "",
                 "site": str(brand.get("site") or ""),
+                "credit": str(brand.get("credit") or "").strip(),
                 "text": headline or name,
                 "t0": round(speech, 3),
                 "t1": round(total, 3),

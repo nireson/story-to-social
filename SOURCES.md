@@ -1,0 +1,64 @@
+# Sources
+
+Every outside input this repo uses or ships, with its licence and what it is used for. All three real
+sources are NASA works. NASA's media guidelines
+(https://www.nasa.gov/nasa-brand-center/images-and-media/, checked 2026-12-08) say NASA material is
+generally not subject to copyright in the United States, should credit NASA as the source, and may be
+used in a factual way that does not imply endorsement. The NASA insignia and logotype are not public domain
+and are kept out of committed frames and cards.
+
+**No endorsement.** NASA did not make, review or endorse this tool or the cuts it makes. Every rendered
+real-source cut carries "Video: NASA" on screen and a credit line on its end card that says NASA does
+not endorse the edit (`brand.badge` and `brand.credit` in `examples/real/*/config.yaml`).
+
+**What is committed and what isn't.** Videos are not committed. `scripts/fetch_real_inputs.sh` downloads
+them from NASA's servers and checks each file's size and SHA-256 against the value recorded at first
+retrieval. Committed: text snapshots of the three stories (`examples/real/*/story.md`, with page furniture
+and press-contact names, phone numbers and emails removed), short caption excerpts used as test fixtures
+(`tests/fixtures/real/`), and the model replies recorded from live runs (`examples/real/*/replay.json`).
+Titles, cards and post copy in those replies were written by a language model (qwen3.5:9b), not by NASA.
+
+## 1. X-59 Team Reflects on Completing First Flight
+
+| | |
+| --- | --- |
+| Video | NASA ID `NHQ20251231ARMD01`, https://images.nasa.gov/details/NHQ20251231ARMD01 (file `~medium.mp4`, 1080x608, 79 s) |
+| Captions | NASA's SRT for the same item (`NHQ20251231ARMD01.srt`), sentence case, no speaker labels |
+| Creator | NASA Headquarters / NASA Armstrong Flight Research Center (AFRC video team), dated 2025-12-31 |
+| Story | "NASA's X-59 Completes First Flight, Prepares for More Flight Testing", NASA, https://www.nasa.gov/centers-and-facilities/armstrong/nasas-x-59-completes-first-flight-prepares-for-more-flight-testing/ |
+| Licence | US government work; NASA media guidelines above. No third-party "courtesy" credit in the item's metadata |
+| Retrieved | 2026-12-08 |
+| Used for | A real job (`examples/real/x59/`); the whole SRT as a test fixture (`tests/fixtures/real/x59.srt`) |
+
+## 2. Artemis II Crew Geology Training in Iceland
+
+| | |
+| --- | --- |
+| Video | NASA ID `jsc2025m000399_Artemis_II_Crew_Geology_Training_Iceland`, https://images.nasa.gov/details/jsc2025m000399_Artemis_II_Crew_Geology_Training_Iceland (file `~medium.mp4`, 1280x720, 3 min 14 s) |
+| Captions | NASA's SRT for the same item; hand-typed, with typos and fragments |
+| Creator | NASA Johnson Space Center (videographer Robert Markowitz per metadata), dated 2025-02-28 |
+| Story | "NASA's Artemis II Crew Uses Iceland Terrain for Lunar Training", NASA Science, https://science.nasa.gov/missions/artemis/nasas-artemis-ii-crew-uses-iceland-terrain-for-lunar-training/ |
+| Licence | US government work; NASA media guidelines above. CSA astronauts appear on camera; the video is NASA-produced. No "courtesy" credit in metadata |
+| Retrieved | 2026-12-08 |
+| Used for | A real job (`examples/real/iceland/`); the whole SRT as a test fixture (`tests/fixtures/real/iceland.srt`) |
+
+## 3. NASA News Conference on Intuitive Machines' First Lunar Landing
+
+| | |
+| --- | --- |
+| Video | NASA HQ, 2024-02-23, https://images.nasa.gov/details/NHQ_2024_0223_NASA%20News%20Conference%20on%20Intuitive%20Machines'%20First%20Lunar%20Landing ; the job uses 340-640 s of `~medium.mp4` |
+| Captions | NASA's SRT for the item: live broadcast captions, ALL CAPS, `>>` at speaker changes |
+| Creator | NASA Headquarters. Speakers include Intuitive Machines staff at a NASA briefing |
+| Story | "NASA Tech Contributes to Soft Moon Landing, Agency Science Underway", NASA, https://www.nasa.gov/news-release/nasa-tech-contributes-to-soft-moon-landing-agency-science-underway/ |
+| Licence | US government work; NASA media guidelines above. Images Intuitive Machines supplied and shown on screen during the briefing may be theirs: no frame showing them is committed |
+| Retrieved | 2026-12-08 |
+| Used for | A real job (`examples/real/im1/`); about 5 minutes of the SRT as a test fixture (`tests/fixtures/real/im1_full_excerpt.srt`) |
+
+The IM-1 caption fixes in `examples/real/im1/config.yaml` were checked against a second machine transcript
+of the same audio (whisper-large-v3-turbo, run locally). That transcript is not committed and not used as
+an input.
+
+## Synthetic demo
+
+`s2s demo` draws its own footage and voices a fictional interview with macOS `say`. The people, outlet and
+story in it are invented; nothing in it is a real source.

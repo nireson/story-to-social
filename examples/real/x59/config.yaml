@@ -1,0 +1,15 @@
+# NASA, "X-59 Team Reflects on Completing First Flight" (NHQ20251231ARMD01), with NASA's release
+# "NASA's X-59 Completes First Flight, Prepares for More Flight Testing" as the story. See SOURCES.md.
+# Inputs: scripts/fetch_real_inputs.sh x59
+plan:
+  targets: [30]
+  angles: 2
+brand:
+  # no outlet name: these cuts are a demonstration, not anyone's published product
+  name: ""
+  badge: "Video: NASA"
+  credit: "Video and captions: NASA Armstrong / NASA Headquarters. Cut by story-to-social; NASA does not endorse this edit."
+  site: "nasa.gov"
+  # The video names only test pilot Nils Larson, and NASA's captions don't say who speaks when, so no
+  # speaker is named here: a name tag on the wrong person is worse than none.
+  speakers: {}

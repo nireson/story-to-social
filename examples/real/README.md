@@ -1,0 +1,34 @@
+# Real jobs on NASA sources
+
+Three public-domain NASA videos, each with NASA's own captions and NASA's published story about the same
+event. Sources, licences and retrieval dates are in [SOURCES.md](../../SOURCES.md). NASA does not endorse
+these edits.
+
+| Folder | Video | Kind | Story |
+| --- | --- | --- | --- |
+| `x59/` | X-59 Team Reflects on Completing First Flight (79 s) | team interviews over b-roll | NASA release on the first flight |
+| `iceland/` | Artemis II Crew Geology Training in Iceland (3 min 14 s) | field documentary, messy hand-typed captions | NASA Science feature on the same trip |
+| `im1/` | IM-1 landing news conference, 340-640 s (5 min) | live briefing, ALL CAPS broadcast captions | NASA release from the same day |
+
+Each folder holds `config.yaml` (credit, caption fixes, speakers), `story.md` (a text snapshot of the story)
+and `replay.json` (the model replies recorded from a live qwen3.5:9b run).
+
+## Fetch the inputs (about 175 MB, checked by SHA-256)
+
+```bash
+scripts/fetch_real_inputs.sh            # or: x59 | iceland | im1
+```
+
+## Re-run offline from the recorded replies (no model needed)
+
+```bash
+uv run s2s run --video inputs/real/x59/x59.mp4 --transcript inputs/real/x59/x59.srt --story examples/real/x59/story.md --config examples/real/x59/config.yaml --replay examples/real/x59/replay.json --job jobs/x59
+uv run s2s run --video inputs/real/iceland/iceland.mp4 --transcript inputs/real/iceland/iceland.srt --story examples/real/iceland/story.md --config examples/real/iceland/config.yaml --replay examples/real/iceland/replay.json --job jobs/iceland
+uv run s2s run --video inputs/real/im1/im1.mp4 --transcript inputs/real/im1/im1.srt --story examples/real/im1/story.md --config examples/real/im1/config.yaml --replay examples/real/im1/replay.json --job jobs/im1
+```
+
+## Run live on a local model
+
+Swap `--replay examples/real/<name>/replay.json` for `--llm ollama --model qwen3.5:9b`. A small local model
+doesn't give the same plan twice, so a live run can pick different bites, and hold different cuts, than the
+recorded one. To keep a live run as a new replay: `uv run s2s save-replay jobs/x59 my_replay.json`.

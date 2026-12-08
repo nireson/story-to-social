@@ -192,7 +192,8 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
                 if not info.get("name"):
                     continue
                 ov.update(name=info["name"], title=info.get("title", ""))
-            png = overlay_png(ov, W, H, work / f"ov_{i:02d}.png", accent, font_path)
+            band = str(cfg["graphics"].get("card_band") or "upper")
+            png = overlay_png(ov, W, H, work / f"ov_{i:02d}.png", accent, font_path, band)
             layers.append((png, ov["t0"], ov["t1"], 0, 0))
         shown = {v for o in edl["overlays"] for v in numbers_in(f"{o.get('value', '')} {o.get('text', '')}")}
         cue_list = cap.cues(edl["words"], cfg, float(edl.get("speech_s", total)), shown)

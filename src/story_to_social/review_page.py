@@ -369,7 +369,18 @@ def _beats(c: dict, nov_units: dict) -> str:
     )
 
 
-def _social(c: dict) -> str:
+def written_by(c: dict, job: dict) -> str:
+    """Who wrote a cut's title, cards and post copy, said plainly on the page: a reader must be able to tell
+    model text from the speaker's own words."""
+    if c.get("planned_by") == "rules" or job.get("planner") == "heuristic":
+        return "rules (lifted from the speaker's words)"
+    who = job.get("planner_model") or "a language model"
+    if str(who).startswith("replay"):
+        return "a language model (replayed replies)"
+    return f"a language model ({who})"
+
+
+def _social(c: dict, job: dict | None = None) -> str:
     s = c.get("social") or {}
     if not s.get("caption") and not s.get("hashtags"):
         return ""
@@ -382,7 +393,8 @@ def _social(c: dict) -> str:
         else ""
     )
     return (
-        f"<div class=social><h4>Post copy</h4>{held_line}<div id='{sid}'>{text}</div>{titles}"
+        f"<div class=social><h4>Post copy &middot; written by {E(written_by(c, job or {}))}; check before posting"
+        f"</h4>{held_line}<div id='{sid}'>{text}</div>{titles}"
         f"<button class=copy data-for='{sid}'>Copy</button></div>"
     )
 
@@ -429,6 +441,8 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
         + ("<span class='pill neutral'>planned by rules</span>" if c.get("planned_by") == "rules" else "")
         + f"{_length(c, main, float(job.get('tolerance') or 0.25))}</div>",
         f"<p class=why>{_refs(c.get('why') or '')}</p>",
+        f"<p class=who>Title, on-screen cards and post copy written by {E(written_by(c, job))}. Soundbites and "
+        "captions are the speaker's own words.</p>",
     ]
     if ed.get("approved"):
         note = f": {E(ed['approval_note'])}" if ed.get("approval_note") else ""
@@ -469,7 +483,7 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
     body.append(_beats(c, nov_units))
     rendered = main.get("graphics") if main else None
     body.append(_graphics(c, rendered, job.get("brand") or {}))
-    body.append(_social(c))
+    body.append(_social(c, job))
     if c.get("plan_notes"):
         body.append(
             "<details class=notes><summary>Planner notes</summary><ul>"
@@ -681,9 +695,10 @@ def render_page(
             + "".join(f"<li>{_refs(w)}</li>" for w in job["warnings"][:40])
             + "</ul></details>"
         )
+    credit = str(brand.get("credit") or "").strip()
     body.append(
         "<footer>Made with story-to-social. Every number on screen is checked against a cited source; "
-        "held cuts carry a review band until approved.</footer></div>"
+        "held cuts carry a review band until approved." + (f"<br>{E(credit)}" if credit else "") + "</footer></div>"
     )
     out.write_text("\n".join(head + body) + f"<script>{JS}</script></html>\n", encoding="utf-8")
     return out

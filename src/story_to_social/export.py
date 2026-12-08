@@ -45,8 +45,15 @@ def edit_plan(cut: dict, edl: dict, aspect: str, size: tuple[int, int], source_n
     return write_json(out, data)
 
 
-def social_copy(cuts: list[dict], story: dict | None) -> str:
+def social_copy(cuts: list[dict], story: dict | None, written_by: str = "", credit: str = "") -> str:
     lines = ["# Social copy", ""]
+    if written_by:
+        lines += [
+            f"Titles and post copy below were written by {written_by}. Check them against the cut before posting.",
+            "",
+        ]
+    if credit:
+        lines += [f"Credit to carry with every post: {credit}", ""]
     for c in cuts:
         s = c.get("social") or {}
         lines += [f"## {c['id']}: {c.get('title') or ''}".rstrip(), ""]
@@ -59,7 +66,7 @@ def social_copy(cuts: list[dict], story: dict | None) -> str:
         if s.get("title_options"):
             lines += ["Title options:", *[f"- {t}" for t in s["title_options"]], ""]
     if story and story.get("title"):
-        lines += [f"Source story: {story['title']}", ""]
+        lines += [f"Source story: {story['title']}" + (f" ({story['url']})" if story.get("url") else ""), ""]
     return "\n".join(lines)
 
 

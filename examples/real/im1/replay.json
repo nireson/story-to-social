@@ -1,0 +1,586 @@
+{
+ "_about": "Model replies recorded from a live run of job real-im1 (llm_log/). Replaying them with the same inputs and config gives the same plan and review without a model.",
+ "adjudicate": [
+  {
+   "units": [
+    {
+     "id": "u003",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "General statement about landing difficulty; story focuses on technical success and instruments."
+    },
+    {
+     "id": "u005",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Opinion calling the event phenomenal; story reports facts."
+    },
+    {
+     "id": "u006",
+     "in_story": "partly",
+     "story_ref": "s018",
+     "what_is_new": "Specific speed numbers (5,000 mph -> 6 mph traverse) missing from story's general 'sensor issue' note."
+    },
+    {
+     "id": "u008",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Claim of traveling 2.5x distance; story does not quantify this."
+    },
+    {
+     "id": "u010",
+     "in_story": "partly",
+     "story_ref": "s017",
+     "what_is_new": "Specific engine details (liquid oxygen/methane, 6 burns, 20 mins) absent from story's generic 'precision landing technology' reference."
+    },
+    {
+     "id": "u016",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "General philosophy on imperfection; story mentions specific sensor issues but not this lesson broadly."
+    },
+    {
+     "id": "u019",
+     "in_story": "yes",
+     "story_ref": "s004"
+    },
+    {
+     "id": "u022",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Anecdotal description of leaning on a rock; story mentions sensor issues but no specific prop incident."
+    },
+    {
+     "id": "u023",
+     "in_story": "partly",
+     "story_ref": "s018",
+     "what_is_new": "Reiteration of 6 mph landing speed; story lacks this specific figure."
+    },
+    {
+     "id": "u025",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Detailed description of catching a foot and tipping; story implies uneven landing via sensor issues but lacks detail."
+    },
+    {
+     "id": "u027",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Statement about orientation status; story states lander is healthy/collecting power."
+    },
+    {
+     "id": "u028",
+     "in_story": "yes",
+     "story_ref": "s006"
+    },
+    {
+     "id": "u030",
+     "in_story": "yes",
+     "story_ref": "s008"
+    },
+    {
+     "id": "u031",
+     "in_story": "partly",
+     "story_ref": "s009",
+     "what_is_new": "Specific mention of LN1 payload and its active operational status; story mentions NDL guidance system."
+    },
+    {
+     "id": "u032",
+     "in_story": "yes",
+     "story_ref": "s017"
+    },
+    {
+     "id": "u033",
+     "in_story": "partly",
+     "story_ref": "s017",
+     "what_is_new": "Detail about Deep Space Network augmentation; story mentions Lidar system but not DSN role."
+    },
+    {
+     "id": "u034",
+     "in_story": "yes",
+     "story_ref": "s009"
+    },
+    {
+     "id": "u035",
+     "in_story": "partly",
+     "story_ref": "s027",
+     "what_is_new": "Mention of Glenn Center instrument; story names Radio Frequency Mass Gauge from Glenn."
+    },
+    {
+     "id": "u037",
+     "in_story": "yes",
+     "story_ref": "s027"
+    },
+    {
+     "id": "u041",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Vague reference to belief in data; no specific claim."
+    },
+    {
+     "id": "u043",
+     "in_story": "yes",
+     "story_ref": "s027"
+    },
+    {
+     "id": "u044",
+     "in_story": "yes",
+     "story_ref": "s019"
+    }
+   ]
+  }
+ ],
+ "plan": [
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "The Tipped Lander Explained",
+     "why": "Reveals the lander tipped over after landing due to residual fuel, complicating the 'healthy' narrative in the story (uses NEW unit u025 describing the tip, u045/u046 explaining residuals).",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u025"
+         ],
+         "start_at": "caught a foot in the surface and the lander has tipped like this."
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u045",
+          "u046"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u027",
+          "u028"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Odysseus tipped over",
+         "sources": [
+          "u025"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "Z direction",
+         "label": "residual fuel seen",
+         "sources": [
+          "u046"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.",
+        "hashtags": [
+         "#MoonLanding",
+         "#Odysseus"
+        ],
+        "title_options": [
+         "It Tipped Over"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "The Speed Drop",
+     "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using NEW numbers u006 and u007.",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u006"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u007"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u023",
+          "u024"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Landing Speeds",
+         "sources": [
+          "u006"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "5,000 to 6 mph",
+         "label": "deceleration",
+         "sources": [
+          "u006"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+        "hashtags": [
+         "#SpaceX",
+         "#NASA"
+        ],
+        "title_options": [
+         "Walking Speed"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "The Tipped Lander Explained",
+     "why": "Reveals the lander tipped over after landing due to residual fuel, complicating the 'healthy' narrative in the story (uses NEW unit u025 describing the tip, u045/u046 explaining residuals).",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u025"
+         ],
+         "start_at": "caught a foot"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u045",
+          "u046"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u027",
+          "u028"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Odysseus tipped over",
+         "sources": [
+          "u025"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "Z direction",
+         "label": "residual fuel seen",
+         "sources": [
+          "u046"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.",
+        "hashtags": [
+         "#MoonLanding",
+         "#Odysseus"
+        ],
+        "title_options": [
+         "It Tipped Over"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "The Speed Drop",
+     "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using NEW numbers u006 and u007.",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u006"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u007",
+          "u008"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u023",
+          "u024",
+          "u025"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Landing Speeds",
+         "sources": [
+          "u006"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "5,000",
+         "label": "mph to 6 mph",
+         "sources": [
+          "u006"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+        "hashtags": [
+         "#SpaceX",
+         "#NASA"
+        ],
+        "title_options": [
+         "Walking Speed"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "The Tipped Lander Explained",
+     "why": "Reveals the lander tipped over after landing due to residual fuel, complicating the 'healthy' narrative in the story (uses NEW unit u025 describing the tip, u045/u046 explaining residuals).",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u025"
+         ],
+         "start_at": "And caught a foot"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u045",
+          "u046"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u027",
+          "u028"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Odysseus tipped over",
+         "sources": [
+          "u025"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "Z direction",
+         "label": "residual fuel seen",
+         "sources": [
+          "u046"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.",
+        "hashtags": [
+         "#MoonLanding",
+         "#Odysseus"
+        ],
+        "title_options": [
+         "It Tipped Over"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "The Speed Drop",
+     "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using NEW numbers u006 and u007.",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u006"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u007",
+          "u008"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u023",
+          "u024",
+          "u025"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Landing Speeds",
+         "sources": [
+          "u006"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "5,000 mph",
+         "label": "to 6 mph",
+         "sources": [
+          "u006"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+        "hashtags": [
+         "#SpaceX",
+         "#NASA"
+        ],
+        "title_options": [
+         "Walking Speed"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "review": [
+  {
+   "cuts": [
+    {
+     "id": "a1-30",
+     "issues": [
+      {
+       "severity": "warn",
+       "kind": "fairness",
+       "beat": 1,
+       "quote": "We noticed in the Z direction, this direction, it is where we are seeing the tank, residual tank quantities so that is what tells us with certain,",
+       "problem": "The soundbite presents a fragmented observation about tank telemetry as definitive proof of orientation ('that is what tells us'), whereas the speaker's context clarifies this was used to 'clear up confusion' and achieve 'fairly certain' terms after analysis. The trim drops qualifying language that softens the claim into an absolute fact.",
+       "fix": "Retain the qualifier 'so that is what tells us we are fairly certain' or include the preceding context about clearing confusion to accurately reflect the speaker's level of certainty."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "cards": [
+    {
+     "id": "c1",
+     "says_more": true,
+     "what": "states 'NASA says' and names 'CEO Steve Altemus' which are not mentioned or attributed by the speaker"
+    },
+    {
+     "id": "c2",
+     "says_more": false,
+     "what": ""
+    },
+    {
+     "id": "c3",
+     "says_more": true,
+     "what": "'in minutes' limits the time frame, whereas the speaker describes a sequence of events (traveling 5000 mph -> catching foot -> tipping) without specifying the duration as 'minutes'"
+    }
+   ]
+  }
+ ],
+ "_recorded": {
+  "planner_model": "ollama qwen3.5:9b",
+  "ingested": "2026-12-08T17:58:05",
+  "run_seconds": 114.7
+ }
+}

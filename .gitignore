@@ -28,3 +28,8 @@ jobs/
 .DS_Store
 .idea/
 .vscode/
+
+# real inputs fetched by scripts/fetch_real_inputs.sh
+inputs/
+# small excerpts of public-domain agency captions, used as test fixtures
+!tests/fixtures/real/*.srt

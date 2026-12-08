@@ -1,0 +1,42 @@
+# NASA news conference on Intuitive Machines' first lunar landing (2024-02-23), 340-640 s, with NASA's
+# release "NASA Tech Contributes to Soft Moon Landing, Agency Science Underway" as the story. See SOURCES.md.
+# Inputs: scripts/fetch_real_inputs.sh im1
+plan:
+  targets: [30]
+  angles: 2
+captions:
+  # NASA's live broadcast captions mis-hear words. Each fix below was checked against a second, independent
+  # machine transcript of the same audio (whisper-large-v3-turbo, run locally on 2026-12-08) and the
+  # sentence around it; anything the two didn't settle is listed under `unclear` instead of guessed.
+  fixes:
+    "first 6 a kind": "first-of-a-kind"
+    "trl1 level 9": "TRL level 9"
+    "sew and": "see them and work"
+    "lanner is": "lander's"
+    "and a foot in": "and caught a foot in"
+    "boeing powered": "being powered"
+    "power decent": "power descent"
+    "lidir": "Lidar"
+    propellent: propellant
+    "tapping residual tank wanties": "tank, residual tank quantities"
+    "orientation of the robbing": "orientation of the vehicle"
+    langley: Langley
+    marshall: Marshall
+    glenn: Glenn
+    "joel kearns": "Joel Kearns"
+    # the captions drop the number: "THAT IS THOUSAND MILES". The second transcript has "that's about 600,000
+    # miles", which fits the sentence before it (two and a half times the distance to the Moon)
+    "that is thousand miles": "That's about 600,000 miles"
+  unclear:
+    - "a was useful and as it was part"   # the second transcript has different words here
+graphics:
+  card_band: lower   # a tight shot of the speaker: cards in the upper band would cover his face
+brand:
+  name: ""
+  badge: "Video: NASA"
+  credit: "Video and captions: NASA (news conference, Feb. 23, 2024). Cut by story-to-social; NASA does not endorse this edit."
+  site: "nasa.gov"
+  speakers:
+    # the voice before the first ">>" in this clip; the moderator thanks "Steve" when he finishes, and the
+    # release names him. S1 (the moderator, then NASA's Joel Kearns, with no ">>" between them) stays unnamed.
+    S0: {name: "Steve Altemus", title: "CEO, Intuitive Machines"}

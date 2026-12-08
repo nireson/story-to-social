@@ -342,7 +342,18 @@ class Job:
     def export(self) -> Path:
         cuts = self.cuts()
         story = read_json(self.p("analysis", "story.json"))
-        self.p("social_copy.md").write_text(export.social_copy(cuts, story), encoding="utf-8")
+        from .review_page import written_by
+
+        job_like = {"planner": self.meta.get("planner"), "planner_model": self.meta.get("planner_model")}
+        self.p("social_copy.md").write_text(
+            export.social_copy(
+                cuts,
+                story,
+                written_by(cuts[0] if cuts else {}, job_like) if cuts else "",
+                str((self.cfg.get("brand") or {}).get("credit") or ""),
+            ),
+            encoding="utf-8",
+        )
         script = export.vo_script(cuts)
         if script:
             self.p("vo_script.md").write_text(script, encoding="utf-8")

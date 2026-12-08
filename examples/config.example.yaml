@@ -13,8 +13,14 @@ plan:
   mode: soundbite              # soundbite | vo_sot | vo (VO only in the reported format)
 
 captions:
-  fixes:                       # spell names the way the newsroom does
+  fixes:                       # caption text -> what was said: names, spellings, mis-hearings (words or phrases)
     "riverton transit": "Riverton Transit"
+    "power decent": "power descent"
+  unclear:                     # mis-heard phrases nobody can fix from the tape: never played, cuts holding them held
+    - "tank wanties"
+
+graphics:
+  card_band: upper             # upper | lower (lower for tight head-and-shoulders shots)
 
 brand:
   name: "Your Outlet"
@@ -24,3 +30,6 @@ brand:
     S1: {name: "Interviewee Name", title: "Their title"}
     S0: {name: "Reporter Name", is_reporter: true}
   hashtags: ["#YourTag"]
+  badge: "Courtesy WXYZ"       # fixed source tag, top left of every frame
+  credit: "Video: WXYZ. Used with permission."   # foot of the end card, review page and social_copy.md
+  # headline: "Your own end-card line"           # instead of the story page's title

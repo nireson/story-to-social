@@ -26,3 +26,23 @@ jobs:
         run: uv run pytest
       - name: Demo (rules-only, no API key)
         run: uv run s2s demo --llm none
+
+  real-source:
+    # one real NASA job, end to end, from the model replies recorded on a live run (no model, no API key)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: uv sync --locked
+      - name: Fetch the X-59 video and NASA's captions (23 MB, SHA-256 checked)
+        run: scripts/fetch_real_inputs.sh x59
+      - name: Run the X-59 job from the recorded replies
+        run: >-
+          uv run s2s run --video inputs/real/x59/x59.mp4 --transcript inputs/real/x59/x59.srt
+          --story examples/real/x59/story.md --config examples/real/x59/config.yaml
+          --replay examples/real/x59/replay.json --job jobs/x59 --set render.preset=veryfast

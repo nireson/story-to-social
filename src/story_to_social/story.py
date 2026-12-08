@@ -21,9 +21,15 @@ from .util import S2SError, log
 
 BOILER = re.compile(
     r"(subscribe|newsletter|sign up|advertis|all rights reserved|cookie|share this|"
-    r"related stories|read more|follow us|click here|terms of (use|service)|privacy policy)",
+    r"related stories|read more|follow us|click here|terms of (use|service)|privacy policy|"
+    r"discover more|keep exploring|more topics from)",
     re.I,
 )
+# press-office contact lines ("Jane Doe Headquarters, Washington 202-358-1600 jane.doe@agency.gov"): not story
+# sentences, and no reason to copy someone's phone number or email address into a job folder
+CONTACT = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b")
+# containers of other articles: "related-article-title", "recommended", "promo" cards
+RELATED_CLASS = re.compile(r"related|recommend|promo|teaser|card-title|more-stories", re.I)
 
 
 class _Extractor(HTMLParser):
@@ -40,6 +46,7 @@ class _Extractor(HTMLParser):
         self.title = ""
         self._in_title = False
         self.og_title = ""
+        self.site_name = ""
         self.ld: list[str] = []
         self._in_ld = False
 
@@ -47,6 +54,8 @@ class _Extractor(HTMLParser):
         a = dict(attrs)
         if tag == "meta" and a.get("property") in ("og:title",) and a.get("content"):
             self.og_title = a["content"]
+        if tag == "meta" and a.get("property") == "og:site_name" and a.get("content"):
+            self.site_name = a["content"]
         if tag == "script" and (a.get("type") or "").lower() == "application/ld+json":
             self._in_ld = True
             self.ld.append("")
@@ -57,7 +66,7 @@ class _Extractor(HTMLParser):
             self.in_article += 1
         if tag == "title":
             self._in_title = True
-        if tag in self.KEEP and not self.skip_depth:
+        if tag in self.KEEP and not self.skip_depth and not RELATED_CLASS.search(a.get("class") or ""):
             self.cur, self.cur_tag = [], tag
         if tag == "br" and self.cur is not None:
             self.cur.append(" ")
@@ -110,13 +119,33 @@ def _ld_article(ld_blobs: list[str]) -> tuple[str, str]:
     return "", ""
 
 
-def extract_html(raw: str) -> tuple[str, str]:
+def clean_title(title: str, site_name: str = "", host: str = "") -> str:
+    """Drop the site suffix a CMS adds to page titles ("... - NASA", "... | NASA Science") so the end card
+    and the review page show the headline only. The suffix must name the site (og:site_name or the
+    domain), so a real headline with a dash in it is left alone."""
+    t = html.unescape(re.sub(r"\s+", " ", title or "")).strip()
+    m = re.match(r"^(.{12,}?)\s+[-|\u2013\u2014:]\s+([^-|\u2013\u2014]{2,40})$", t)
+    if not m:
+        return t
+    suffix = m.group(2).strip().lower()
+    names = {n.lower() for n in (site_name,) if n}
+    stem = re.sub(r"^www\.", "", host or "").split(".")
+    names |= {x for x in stem[:-1] if len(x) >= 3}
+    if any(n and (suffix == n or suffix.startswith(n + " ") or suffix.split()[0] == n) for n in names):
+        return m.group(1).strip()
+    return t
+
+
+def extract_html(raw: str, host: str = "") -> tuple[str, str]:
     p = _Extractor()
     p.feed(raw)
-    title = (p.og_title or p.title).strip()
+    if not host:
+        mm = re.search(r'<meta[^>]+property=["\']og:url["\'][^>]+content=["\']https?://([^/"\']+)', raw)
+        host = mm.group(1) if mm else ""
+    title = clean_title((p.og_title or p.title).strip(), p.site_name, host)
     t2, body = _ld_article(p.ld)
     if body:
-        return t2 or title, body
+        return clean_title(t2, p.site_name, host) or title, body
     blocks = p.blocks
     if any(a for _, _, a in blocks):
         blocks = [b for b in blocks if b[2]]
@@ -139,6 +168,7 @@ def fetch_url(url: str, cfg: dict) -> str:
 
 
 def _strip_markdown(t: str) -> str:
+    t = re.sub(r"<!--.*?-->", "", t, flags=re.S)  # notes for people (source, retrieval date), not story text
     t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", t)
     t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
     t = re.sub(r"^#{1,6}\s*", "", t, flags=re.M)
@@ -155,7 +185,7 @@ def load_story(src: str, cfg: dict) -> dict:
     elif re.match(r"^https?://", src):
         url = src
         log(f"  fetching story {url}")
-        title, body = extract_html(fetch_url(url, cfg))
+        title, body = extract_html(fetch_url(url, cfg), urlparse(url).netloc)
         kind = "url"
     else:
         p = Path(src).expanduser()
@@ -203,7 +233,14 @@ def load_story(src: str, cfg: dict) -> dict:
         if title and fold(p).strip().rstrip(".") == fold(title).strip().rstrip("."):
             return True
         byline = re.match(r"^(by|written by|reporting by|photos? by|updated|published|posted)\b", p, re.I)
+        if CONTACT.search(p) and len(p.split()) <= 30:
+            return True  # a media-contact line
+        if p.rstrip().endswith(("\u2026", "...")) and len(p.split()) <= 40 and pi_last(p):
+            return True  # a teaser for another page, cut off with an ellipsis
         return bool(byline) and len(p.split()) <= 14
+
+    def pi_last(p: str) -> bool:  # a teaser comes after the story, not inside it
+        return paras.index(p) >= len(paras) - 3
 
     paras = [p for p in paras if not junk(p)]
     sents = []

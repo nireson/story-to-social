@@ -1,4 +1,4 @@
-"""Command line: `s2s run | demo | render | recheck | approve | doctor`."""
+"""Command line: `s2s run | demo | render | recheck | approve | trim-captions | save-replay | doctor`."""
 
 from __future__ import annotations
 
@@ -157,6 +157,39 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_trim_captions(a: argparse.Namespace) -> int:
+    from .subtitles import trim_file
+    from .util import probe
+
+    dur = a.duration
+    if a.video:
+        dur = float(probe(Path(a.video).expanduser())["duration"])
+    n = trim_file(a.src, a.dst, a.start, dur)
+    end = f"{dur:.2f}s" if dur is not None else "the end"
+    print(f"{a.dst}: {n} cues, {a.start:g}s shifted to 0, kept to {end}")
+    return 0
+
+
+def cmd_save_replay(a: argparse.Namespace) -> int:
+    import json
+
+    from .subtitles import replay_from_log
+
+    about = a.about or (
+        f"Model replies recorded from a live run of job {Path(a.job).name} (llm_log/). Replaying them with the "
+        "same inputs and config gives the same plan and review without a model."
+    )
+    data = replay_from_log(Path(a.job).expanduser() / "llm_log", about)
+    meta_p = Path(a.job).expanduser() / "job.json"
+    if meta_p.exists():
+        meta = json.loads(meta_p.read_text(encoding="utf-8"))
+        data["_recorded"] = {k: meta.get(k) for k in ("planner_model", "ingested", "run_seconds")}
+    Path(a.out).expanduser().write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    n = sum(len(v) for k, v in data.items() if not k.startswith("_"))
+    print(f"{a.out}: {n} recorded replies")
+    return 0
+
+
 def _summary(job: Job, review: Path) -> None:
     cuts = {c["id"]: c for c in job.cuts()}
     for key, r in sorted((job.meta.get("renders") or {}).items()):
@@ -175,6 +208,8 @@ EPILOG = """examples:
   s2s run ... --llm ollama --model qwen3.5:9b               plan and review with a local model
   s2s approve jobs/bus a2-20 --by "Night editor" --note "checked the estimate"
   s2s render jobs/bus --cuts a2-20 --aspects 9x16,1x1
+  s2s trim-captions full.srt clip.srt --start 340 --video clip.mp4
+  s2s save-replay jobs/bus examples/real/bus_replay.json  record a live run's model replies for offline re-runs
 """
 
 
@@ -217,6 +252,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--note", help="why it is OK to publish")
     _common(p)
     p.set_defaults(fn=cmd_approve)
+    p = sub.add_parser("trim-captions", help="cut an SRT down to a clip of its video (shift, drop, clip cues)")
+    p.add_argument("src", help="the full SRT")
+    p.add_argument("dst", help="where to write the clip's SRT")
+    p.add_argument("--start", type=float, required=True, help="where the clip starts in the full video (seconds)")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--duration", type=float, help="clip length in seconds")
+    g.add_argument("--video", help="the trimmed clip: its real length is used (safer than --duration)")
+    p.add_argument("-q", "--quiet", action="store_true", help=argparse.SUPPRESS)
+    p.set_defaults(fn=cmd_trim_captions)
+    p = sub.add_parser("save-replay", help="save a job's recorded model replies as a --replay file")
+    p.add_argument("job", help="job folder that was run with --llm")
+    p.add_argument("out", help="replay JSON to write")
+    p.add_argument("--about", help="description stored in the file")
+    p.add_argument("-q", "--quiet", action="store_true", help=argparse.SUPPRESS)
+    p.set_defaults(fn=cmd_save_replay)
     p = sub.add_parser("doctor", help="check ffmpeg, model backend and optional extras")
     _common(p)
     p.set_defaults(fn=cmd_doctor)

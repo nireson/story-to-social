@@ -345,6 +345,17 @@ def _end_card(im: Image.Image, ov: dict, accent: str, font_path: str) -> None:
     if sf:
         sw = _text_w(d, site, sf)
         d.text(((W - sw) / 2, y), site, font=sf, fill=(220, 220, 226, 255))
+    credit = str(ov.get("credit") or "")
+    if credit:  # source credit and terms: small, at the foot, above the platform's caption area
+        cl, cs = _fit_lines(credit, int(30 * u), int(22 * u), maxw, font_path, "regular", 3)
+        crf = font(cs, font_path, "regular")
+        ch = int(cs * 1.3)
+        cy = H * (0.80 if H > W else 0.86) - ch * len(cl)
+        cy = max(cy, y + int(36 * u) + gap * 0.5)
+        for line in cl:
+            lw = _text_w(d, line, crf)
+            d.text(((W - lw) / 2, cy), line, font=crf, fill=(200, 200, 206, 235))
+            cy += ch
 
 
 def _badge(im: Image.Image, text: str, font_path: str) -> None:
@@ -391,9 +402,10 @@ def _bug(im: Image.Image, name: str, accent: str, font_path: str) -> None:
     d.text((x1 - tw - pad, y), text, font=f, fill=(255, 255, 255, 240))
 
 
-def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str = "") -> Path:
-    """Render one planned graphic. Graphics sit in the upper band, away from captions and faces; the
-    name tag sits just above the caption band, where news IDs usually go."""
+def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str = "", band: str = "upper") -> Path:
+    """Render one planned graphic. Graphics sit in the upper band, away from captions; the name tag sits
+    just above the caption band, where news IDs usually go. band="lower" puts stat and text cards there too:
+    for a tight head-and-shoulders shot (a news conference), where the upper band covers the speaker's face."""
     u = min(W, H) / 1080
     im = _canvas(W, H)
     white, grey = (255, 255, 255, 255), (206, 206, 212, 255)
@@ -416,7 +428,10 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
         vlines = wrap(value, vf, vw, 2) if vsize <= int(72 * u) else [value]
         llines, lsize = _fit_lines(label, int(46 * u), int(34 * u), vw, font_path, "regular", 2)
         rows = [(x, vsize, white, "bold") for x in vlines] + [(x, lsize, grey, "regular") for x in llines if x]
-        _card(im, rows, W * 0.07, top, accent, font_path)
+        if band == "lower":
+            _card(im, rows, W * 0.07, 0, accent, font_path, bottom=caption_top(W, H) - 30 * u)
+        else:
+            _card(im, rows, W * 0.07, top, accent, font_path)
     elif t == "lower_third":
         name, title = ov.get("name") or ov.get("speaker") or "", ov.get("title") or ""
         nf = fit_font(name, int(58 * u), int(40 * u), W * 0.78, font_path, "bold")
@@ -429,7 +444,11 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
     else:  # subject, label, context
         size = int({"subject": 58, "label": 54, "context": 48}.get(t, 50) * u)
         lines, size = _fit_lines(sentence_case(ov.get("text", "")), size, int(size * 0.7), maxw, font_path, "bold", 3)
-        _card(im, [(x, size, white, "bold") for x in lines], W * 0.06, top, accent, font_path)
+        rows = [(x, size, white, "bold") for x in lines]
+        if band == "lower":
+            _card(im, rows, W * 0.06, 0, accent, font_path, bottom=caption_top(W, H) - 30 * u)
+        else:
+            _card(im, rows, W * 0.06, top, accent, font_path)
     im.save(out)
     return out
 

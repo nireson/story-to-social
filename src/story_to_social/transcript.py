@@ -381,7 +381,9 @@ def load_transcript(path: str | Path) -> dict:
             w["speaker"] = w.get("speaker") or "S0"
     if _all_caps(ws):  # live broadcast captions: ALL CAPS; recased now, names fixed later from the story
         for w in ws:
-            w["text"] = w["text"].lower()
+            # a lone capital letter is a name, not a word: "IN THE Z DIRECTION", "PLAN B"
+            if not re.fullmatch(r"[\"'(]*[B-HJ-Z][.,;:!?\"')]*", w["text"]):
+                w["text"] = w["text"].lower()
             w["caps"] = True
         _sentence_case(ws)
     speakers = []

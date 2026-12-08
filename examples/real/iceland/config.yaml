@@ -1,0 +1,29 @@
+# NASA Johnson, "Artemis II Crew Geology Training in Iceland", with NASA Science's feature
+# "NASA's Artemis II Crew Uses Iceland Terrain for Lunar Training" as the story. See SOURCES.md.
+# Inputs: scripts/fetch_real_inputs.sh iceland
+plan:
+  targets: [30]
+  angles: 2
+captions:
+  # NASA's captions for this video are hand-typed and messy; these are spelling fixes only
+  fixes:
+    processies: processes
+    "too describe": "to describe"
+    theres: "there's"
+    "were bringing": "we're bringing"
+    "were really excited": "we're really excited"
+    "space flight": spaceflight
+  # words are missing from this caption ("a wonderful analog on Artemis will visit the lunar south pole"):
+  # nobody can tell from the text what was said, so the line is never used
+  unclear:
+    - "analog on artemis will visit"
+graphics:
+  card_band: lower   # people fill the upper half of these field shots; cards there cover faces
+brand:
+  name: ""
+  badge: "Video: NASA"
+  credit: "Video and captions: NASA Johnson Space Center. Cut by story-to-social; NASA does not endorse this edit."
+  site: "science.nasa.gov"
+  # NASA's own lower thirds are burned into this video and its captions carry no speaker labels, so the
+  # tool adds no name tags of its own (they would sit on top of NASA's, or name the wrong person).
+  speakers: {}

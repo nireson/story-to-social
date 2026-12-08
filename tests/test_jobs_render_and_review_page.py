@@ -210,6 +210,20 @@ def test_end_card_and_outlet_mark(cfg: dict, tmp_path: Path) -> None:
     assert Image.open(png).getpixel((270, 480))[3] > 200  # full-frame slate
 
 
+def test_end_card_carries_the_source_credit_and_an_editors_headline(cfg: dict, tmp_path: Path) -> None:
+    credit = "Video and captions: NASA. Cut by story-to-social; NASA does not endorse this edit."
+    cfg["brand"].update(credit=credit, headline="The lander tipped over")
+    words = mark_words(words_from("We are still short eleven drivers today. That is the problem.", "DANA", 0.0))
+    cut = {"id": "x", "beats": [{"type": "sot", "w0": 0, "w1": 10, "speaker": "DANA"}], "overlays": []}
+    edl = add_branding(build_edl(cut, words, cfg, "v.mp4", 10.0), cfg, "Page title")
+    end = next(o for o in edl["overlays"] if o["type"] == "end_card")
+    assert end["credit"] == credit and end["headline"] == "The lander tipped over"
+    with_credit = Image.open(overlay_png(end, 540, 960, tmp_path / "a.png", "#E4572E"))
+    without = Image.open(overlay_png(dict(end, credit=""), 540, 960, tmp_path / "b.png", "#E4572E"))
+    band = (0, int(960 * 0.62), 540, int(960 * 0.80))
+    assert with_credit.crop(band).tobytes() != without.crop(band).tobytes()  # the credit is drawn low on the card
+
+
 def test_stat_value_fits_the_frame(tmp_path: Path) -> None:
     ov = {"type": "stat", "value": "Every 12 minutes", "label": "bus frequency on Route 9 under the plan"}
     im = Image.open(overlay_png(ov, 540, 960, tmp_path / "s.png", "#E4572E"))

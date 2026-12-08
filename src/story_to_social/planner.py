@@ -294,6 +294,13 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                             "pick other units"
                         )
                         continue
+                    garbled = [u for u in uids if ctx.by_id[u].get("unclear")]
+                    if garbled:
+                        cerr.append(
+                            f"{bw}: units {garbled} hold caption words marked as mis-heard "
+                            f"('{ctx.by_id[garbled[0]]['unclear']}'); pick other units"
+                        )
+                        continue
                     w0, w1 = ctx.by_id[uids[0]]["w0"], ctx.by_id[uids[-1]]["w1"]
                     # a trim phrase that isn't in the cited units is a slip, not a reason to lose the beat:
                     # play the whole unit and say so (the repair round can still tighten it)
@@ -1191,6 +1198,7 @@ def _duration_hint(ctx: Ctx, beats: list[dict], total: float, target: int) -> st
             if u["id"] not in used
             and not u.get("reporter")
             and not u.get("repeat_of")
+            and not u.get("unclear")
             and u["n_content"] >= 3
             and not u.get("timing_uncertain")
         ]
@@ -1272,6 +1280,7 @@ def fill_short_cuts(data: dict, ctx: Ctx) -> dict[str, list[str]]:
             and u.get("n_content", 0) >= 3
             and not u.get("timing_uncertain")
             and not u.get("repeat_of")
+            and not u.get("unclear")
             and _root(ctx, u["id"]) not in {_root(ctx, x) for x in used_all | mine}
             and (not ctx.story or (nov.get(u["id"]) or {}).get("label") == "new")
             and not _leans_back(ctx, u)
@@ -1781,6 +1790,7 @@ def heuristic_plan(ctx: Ctx, scores: dict, exclude: set[str] | None = None, max_
         if u["n_content"] >= 3
         and not u.get("reporter")
         and not u.get("repeat_of")
+        and not u.get("unclear")
         and u["id"] not in (exclude or set())
         and ((ctx.nov or {}).get("units", {}).get(u["id"], {}).get("label") not in ("quoted",))
     ]

@@ -60,3 +60,24 @@ def test_whole_sentence_is_ok_and_approval_tracks_content(cfg: dict) -> None:
     review_cuts([cut], ctx)
     assert not cut["editorial"]["approved"]
     assert cut["editorial"]["status"] == "blocked"  # 12 is not in the source
+
+
+def test_bite_with_misheard_caption_words_is_held(cfg: dict) -> None:
+    # NASA's IM-1 live captions: "...the tapping residual tank wanties so that is what tells us..."
+    cfg["captions"]["unclear"] = ["tank wanties"]
+    from story_to_social.units import fix_words
+
+    words = mark_words(fix_words(words_from("We are seeing the tapping residual tank wanties right now.", "S0"), cfg))
+    ctx = Ctx(words, build_units(words, cfg), None, None, cfg)
+    assert ctx.units[0]["unclear"] == "tank wanties"
+    cut = {"id": "a1-20", "mode": "soundbite", "estimate_s": 4, "beats": [_sot(ctx, 0, 9)], "overlays": []}
+    review_cuts([cut], ctx)
+    ed = cut["editorial"]
+    assert ed["status"] == "blocked" and any(i["kind"] == "captions" for i in ed["issues"])
+
+
+def test_hook_that_leans_on_a_gesture_gets_a_note(cfg: dict) -> None:
+    ctx = _ctx(cfg, "About two miles per hour this way.")
+    cut = {"id": "a1-20", "mode": "soundbite", "estimate_s": 3, "beats": [_sot(ctx, 0, 6)], "overlays": []}
+    review_cuts([cut], ctx)
+    assert any("shows rather than says" in i["problem"] for i in cut["editorial"]["issues"])
