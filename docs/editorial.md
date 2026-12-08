@@ -26,9 +26,21 @@ cropped screenshot. `social_copy.md` and the review page mark it "do not post un
   stat or title card simply drops the qualifier, the planner puts it back in code ("About 40%") and notes it,
   because small models do this on nearly every run. A title that overstates the estimate instead ("Most
   riders have no car") is still a block, and the finding quotes what the speaker said.
+- A stat card whose label says something the speaker didn't say about that number. The speaker said "we
+  could keep it open three days a week"; the card "3 / days saved" traces its 3, but "saved" comes from a
+  different sentence about a different figure. A label word that asserts something (*saved, cut, lost,
+  more...*) and isn't in the number's own sentence holds the cut; a noun in other words ("riders" for "the
+  people on that route") passes, and a word from elsewhere in the sentence is a warning.
+- A card that drops the scope of the claim it cites. "ER waits hit four hours" from "the downtown emergency
+  room already averages four hours on a weekend night" loses both *averages* and *on a weekend night*.
+  Dropping a statistical qualifier (*averages, median, typically, usually, most, some, many...*) holds any
+  card; dropping a when or where (*on a weekend night, a week, last year, past the clinic*) holds a title card
+  and is a warning on the others.
 - A hook that can't stand alone: it opens on *Yes/No/Unless/Because/Which/And...* and the line it answers or
   continues isn't right before it ("Yes, but only if the commissioners restore..." after a dropped "Is there
-  any way the hours come back?"). In the body of a cut the same thing is a warning.
+  any way the hours come back?"), or a pronoun in its first four words (*they, them, those, these, he, she*)
+  refers to someone the cut never names ("Most of them come in on foot"). The finding quotes the line that
+  names them. In the body of a cut the opener check is a warning.
 - Anything the standards-editor model marks `block` (meaning, fact, attribution, fairness, legal), provided
   the finding quotes the words at issue and those words are in the cut. A block with no matching quote, or
   one that reads like the model thinking aloud ("Wait, let me re-read..."), is shown as a warning instead.
@@ -49,13 +61,24 @@ soundbites, and the model review not running. Also:
   clip a word;
 - a short answer right before a bite ("In kindergarten, yes.") that may set its scope and was left out;
 - a line the story already quotes, used in the body of a cut;
-- a cut whose length falls outside the allowed range for its target;
+- a cut whose length falls outside the allowed range for its target (after the last repair round the
+  planner first tries to fix this itself, by adding unused NEW lines in source order that keep the cut in
+  range);
+- a cut that shares more than 30% of its soundbite time with another angle's cut;
+- the card check: a second, narrow model pass that asks one question per card and per post caption, "does
+  this say more than the speaker's sentence?". A yes is a warning that names the card (rules decide holds),
+  and it is dropped when a rule already flagged the same card;
 - a named speaker whose name tag found no slot on screen (added after render);
 - post copy and title options with numbers that aren't in the cut or the story, or with *doubles/triples/
   halves*, which usually means arithmetic the source didn't do.
 
 Hashtags in post copy are deduplicated and kept to `brand.hashtags` unless `brand.extra_hashtags` is set, so
-a model can't add an editorial tag like *#TransitCrisis*.
+a model can't add an editorial tag like *#TransitCrisis*. The same rule applies to tags written into the
+caption text itself, and a tag the hashtag list already carries isn't posted twice.
+
+Model-review findings about a VO the cut doesn't have, or about style (grammar, wording, phrasing), are
+dropped: the prompt asks for neither. Findings the vetting step marked unclear are collapsed under the rule
+findings on the review page, and holds always list first.
 
 ## Handling a hold
 
@@ -80,6 +103,8 @@ repair rounds (the errors go back to the model, which returns a corrected plan):
 - angles are different stories: a cut that reuses more than 30% of another angle's soundbite time goes back
   for repair, and over 60% it is dropped if the repair doesn't fix it;
 - every named on-camera speaker gets a name tag on their first bite (added if the plan left it out);
+- no line plays twice in one cut (a repeat is dropped in code);
+- cards pass the stat-label and scope checks above (a card that fails is dropped and sent back for repair);
 - no VO in formats that don't use it;
 - the last bite finishes a sentence (it is extended up to 3 s, or trimmed back to a phrase end).
 

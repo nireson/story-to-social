@@ -3,6 +3,7 @@
 #   docs/demo.gif    the first cut as posted: title card, name tag, the first two bites, then the end card
 #   docs/frames.png  five labelled frames: title card, name tag, stat card, end card, a held cut
 #   docs/review.png  the top of the review page
+#   docs/held.png    the held cut's card: why it is held, the findings, the approve command
 # Needs uv, ffmpeg and Chrome/Chromium (set CHROME=/path/to/chrome if it isn't found).
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -79,7 +80,15 @@ if [ -n "$CHROME" ]; then
   "$CHROME" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,1760 \
     --virtual-time-budget=4000 --screenshot="$OUT/review.png" "file://$SHOT" 2>/dev/null
   ffmpeg -v error -y -i "$OUT/review.png" -compression_level 9 docs/review.png
+  # the held cut on its own: why it is held, the findings and the approve command
+  HELD="$JOB/_held.html"
+  sed 's#</html>#<script>var c=document.getElementById("cut-a2-20");document.querySelectorAll(".wrap>*").forEach(function(e){if(e!==c)e.style.display="none"});c.querySelectorAll(".tbl,.gfx,.social,details").forEach(function(e){e.style.display="none"});document.body.style.paddingTop="16px"</script></html>#' \
+    "$SHOT" > "$HELD"
+  "$CHROME" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,900 \
+    --virtual-time-budget=4000 --screenshot="$OUT/held.png" "file://$HELD" 2>/dev/null
+  # trim the empty page below the card
+  ffmpeg -v error -y -i "$OUT/held.png" -vf "crop=iw:min(ih\,770)" -compression_level 9 docs/held.png
 else
   echo "Chrome/Chromium not found: skipped docs/review.png (set CHROME=...)" >&2
 fi
-ls -la docs/demo.gif docs/frames.png docs/review.png 2>/dev/null
+ls -la docs/demo.gif docs/frames.png docs/review.png docs/held.png 2>/dev/null
