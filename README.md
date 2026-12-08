@@ -3,10 +3,14 @@
 Turns a source video, its transcript and the story the newsroom already published into finished vertical
 social cuts that lead with what the story left out.
 
-<!-- TODO(demo): record docs/demo.gif. Run `uv run s2s demo --fresh --replay examples/replay_demo.json`,
-     open demo-output/job/review.html, and screen-record (Kap or QuickTime, ~15 s) scrolling the review page
-     and playing one cut. Convert with: ffmpeg -i rec.mov -vf "fps=12,scale=800:-1" docs/demo.gif (keep < 1 MB). -->
-![Review page and a rendered cut](docs/demo.gif)
+<p align="center">
+  <img src="docs/demo.gif" width="300" alt="A rendered 9:16 cut: title card, speaker name tag, word-by-word captions and a stat card over synthetic interview footage">
+</p>
+
+![Four frames from the demo cuts: the title card, the speaker's name tag, a stat card, and a cut held for editorial review with a red band](docs/frames.png)
+
+All demo footage is drawn by the tool itself (a silhouette on a soft-focus set) and labelled as synthetic. The
+people, outlet and story are fictional. Regenerate the GIF and images with `scripts/make_demo.sh`.
 
 ## Why I built this
 
@@ -28,12 +32,18 @@ it changes meaning, no number on screen that isn't in a source, and a visible ho
   errors go back to the model for a repair round. Without a model, a rules-only planner still works.
 - **Checks every cut like a standards editor.** Rules block bites that stop before "unless" or "not", numbers
   that don't trace to a cited source, and title cards that change the facts ("early" for "before launch"); a
-  model review reads each cut in context. Held cuts render with an "Editorial review" tag until approved.
+  model review reads each cut in context. Estimates can't become facts on screen ("about forty percent" stays
+  "about 40%"), and the reporter's question can't be the hook. Held cuts render with a red review band until
+  an editor approves them.
 - **Renders finished video with ffmpeg.** Word-boundary cuts with fillers, stutters and long pauses
-  tightened; 9:16, 4:5, 1:1 or 16:9; burned-in captions that break where phrases break; one graphic on screen
-  at a time; two-pass loudness to -14 LUFS / -1 dBTP; measured QC; a cover frame.
-- **Hands off cleanly.** An HTML review page, SRT captions, social copy, a VO script when there is VO, and a
-  JSON edit plan per cut for rebuilding the edit in an NLE.
+  tightened; 9:16, 4:5, 1:1 or 16:9 at 1080 wide; burned-in captions that break where phrases break and pick
+  out the word being spoken; a name tag for every named speaker; one graphic on screen at a time; two-pass
+  loudness to -14 LUFS / -1 dBTP; measured QC; a cover frame.
+- **Hands off cleanly.** A review page that works on a phone (each cut with its findings, fixes, graphics
+  timing, post copy and the approve command; then the story and the interview side by side), SRT captions,
+  social copy, a VO script when there is VO, and a JSON edit plan per cut for rebuilding the edit in an NLE.
+
+![The review page: a summary of what the story used and what only the interview has, then each cut with its status, findings and beats](docs/review.png)
 
 ### Why lead with what the story left out
 
@@ -60,10 +70,14 @@ uv run s2s demo --fresh --replay examples/replay_demo.json   # -> demo-output/jo
 uv run pytest                    # unit tests + end-to-end renders on synthetic footage
 ```
 
-The demo uses no real footage: ffmpeg's test pattern, a tone per spoken word, and a fictional transit story.
-The `--replay` flag feeds the planner a recorded Claude plan, so the demo shows the model's editorial choices
-(lead with the driver shortage, keep the "unless" caveat, hold a cut for editorial review) without an API key.
-Drop it to see the rules-only fallback planner: `uv run s2s demo --fresh`. Open the review page in any browser.
+The demo uses no real footage: drawn interview plates, a tone per spoken word, and a fictional transit story.
+It renders two 1080x1920 cuts in about 15 seconds. The `--replay` flag feeds the planner and reviewer canned
+model replies so the demo runs without an API key. Those replies are hand-written in the shape Claude returns,
+not recorded from a live call, and the first plan reply cites a unit that doesn't exist (`u099`) on purpose, so
+you can watch validation send it back for a repair round. The editorial hold on the second cut comes from the
+rule checks, not the replay: its stat card says "40%" where the speaker said "about forty percent". Drop
+`--replay` to see the rules-only fallback planner: `uv run s2s demo --fresh`. Open the review page in any
+browser.
 
 With Claude:
 
@@ -74,10 +88,13 @@ uv run s2s run --video interview.mp4 --transcript interview.srt \
 # then open jobs/bus-plan/review.html in a browser
 ```
 
-With a local model instead: `--llm ollama --model qwen3:14b` (Ollama running locally). Other commands:
+With a local model instead: `--llm ollama --model qwen3.5:9b` (Ollama running locally; `s2s doctor --llm ollama`
+checks the server and that the model is pulled). Naming a backend with `--llm` makes it required: if it's down
+or its plans never validate, the run stops with exit code 2 instead of quietly shipping rules-only cuts. Add
+`--allow-fallback` to accept the fallback. Other commands:
 
 ```bash
-uv run s2s approve jobs/bus-plan a1-30 --by "Editor" --note "checked context"
+uv run s2s approve jobs/bus-plan a1-30 --by "Editor" --note "checked context"   # then re-render
 uv run s2s render jobs/bus-plan --cuts a1-30 --aspects 9x16,1x1
 uv run s2s recheck jobs/bus-plan      # after hand-editing cuts/*.json
 uv run s2s doctor
@@ -86,6 +103,25 @@ uv run s2s doctor
 Transcripts: whisper / WhisperX / faster-whisper JSON, Deepgram, AssemblyAI, Rev, SRT, VTT, timestamped or
 plain TXT, DOCX. A plain-text transcript, or none at all, needs the optional speech-recognition extra
 (`uv sync --extra asr`), which supplies word timings. Stories: URL, HTML, Markdown, TXT, DOCX.
+
+## Results so far
+
+These are runs on the synthetic demo only. I haven't yet run it on real public footage for this README.
+
+| Run | Time end to end | What came out |
+| --- | --- | --- |
+| Offline demo (`--replay`, rules + replayed replies) | about 15 s on an M-series Mac | 2 cuts at 1080x1920, -14.0 LUFS; 1 ready, 1 held by the estimate-as-fact rule |
+| Local model, `--llm ollama --model qwen3.5:9b` | 2 min 57 s and 3 min 6 s in two runs | 2 cuts each time, after 2 repair rounds; plan calls took 19 to 103 s each |
+| Rules only (`--llm none`) | about 15 s | usable starting points, flagged as not air-ready |
+
+What the local model got right and wrong is the useful part. In the second qwen3.5:9b run it led one cut with
+the driver shortage and kept the "unless we hire them by February" caveat in, which is the edit I'd want. It
+also wrote "40%" for "about forty percent" (held by the rules) and put "$8 weeks" on a stat card. In the first
+run it opened a cut on "Honestly, no, not yet.", an answer that means nothing without the question. The last
+two became checks after I saw them: a hook can't be a bare reply to the reporter, and a currency sign can't
+appear on a figure whose source isn't money. A 9B model plans worse than Claude would, so treat its cuts as
+drafts that the checks keep honest. I have not measured the Claude path on this demo because I ran these
+without an API key.
 
 ## How it works
 
@@ -126,7 +162,7 @@ More detail on the checks: [docs/editorial.md](docs/editorial.md). Drive/n8n int
   replay provider makes model runs reproducible offline.
 - ffmpeg/ffprobe for every cut, reframe, overlay, loudness pass and measurement.
 - Optional: faster-whisper for transcription and alignment.
-- pytest (60 tests, including end-to-end renders), ruff, GitHub Actions.
+- pytest (69 tests, including end-to-end renders), ruff, GitHub Actions.
 
 ```
 src/story_to_social/
@@ -136,8 +172,24 @@ src/story_to_social/
   editorial.py prompts/       standards checks and the model prompts
   timeline.py captions.py     edit list, captions
   graphics.py render.py       PNG graphics, ffmpeg render, QC
-  export.py pipeline.py cli.py
+  export.py review_page.py   handoff files and the review page
+  pipeline.py cli.py demo.py
 ```
+
+## Beyond newsrooms
+
+The pattern isn't specific to news: compare a recording against what was already published from it, then cut
+the remainder. A webinar plus the blog post written from it gives clips that cover what the post didn't. A
+customer interview plus the case study gives the quotes the case study left on the floor. The story input
+takes any text, and the house rules (name tags, caption spellings, brand colour, which claims need a source)
+live in one YAML file.
+
+## Adapting it to your shop
+
+What a custom setup usually involves: pulling the story text straight from your CMS instead of a URL,
+encoding your style guide's rules for on-screen text and attributions, your graphics package (fonts, colours,
+logo bug), and handing the JSON edit plans to whatever your editors cut in. The approval step is a command and
+a fingerprint today; wiring it to a Slack button or a CMS field is a small job.
 
 ## Limitations
 
