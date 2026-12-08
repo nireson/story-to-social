@@ -235,7 +235,20 @@ def _fmt_num(v: float) -> str:
     return f"{int(v):,}" if v == int(v) else f"{v:g}"
 
 
-def numerals(words: list[dict]) -> list[dict]:
+_DIGITS = {"zero": 0, "oh": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+_DIGITS |= {"nine": 9}
+_SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
+
+
+def _fmt_big(v: float) -> str:
+    """ "1.1 million", "4.2 billion", "12,500": large round figures read the way a card shows them."""
+    for word, sc in (("billion", 1e9), ("million", 1e6)):
+        if v >= sc and round(v / sc, 2) * sc == round(v):
+            return f"{v / sc:g} {word}"
+    return _fmt_num(v)
+
+
+def numerals(words: list[dict], card_values: set[float] | None = None) -> list[dict]:
     """Spoken numbers as the title card and stat card show them: "eleven of the thirty-two" -> "11 of the
     32", "twenty-four dollars" -> "$24", "forty percent" -> "40%". One to nine stay words (news style),
     unless they are money or a percentage. Years and decades ("the nineteen nineties") are left alone.
@@ -264,8 +277,27 @@ def numerals(words: list[dict]) -> list[dict]:
         while parts and parts[-1] == "and":  # "eleven and" -> the "and" belongs to the sentence
             parts.pop()
             j -= 1
-        nxt = _bare(words[j]["text"]) if j < n else ""
         v = _words_to_number(parts)
+        # "one point one million": the decimal part and its scale belong to the same figure
+        if (
+            v is not None
+            and j + 1 < n
+            and _bare(words[j]["text"]) == "point"
+            and _bare(words[j + 1]["text"]) in _DIGITS
+            and not re.search(r"[,.;:!?]$", words[j - 1]["text"])
+        ):
+            k, frac = j + 1, ""
+            while k < n and _bare(words[k]["text"]) in _DIGITS:
+                frac += str(_DIGITS[_bare(words[k]["text"])])
+                k += 1
+                if re.search(r"[,.;:!?]$", words[k - 1]["text"]):
+                    break
+            dec = float(f"{int(v)}.{frac}")
+            if k < n and _bare(words[k]["text"]) in _SCALE and not re.search(r"[,.;:!?]$", words[k - 1]["text"]):
+                dec *= _SCALE[_bare(words[k]["text"])]
+                k += 1
+            v, j = dec, k
+        nxt = _bare(words[j]["text"]) if j < n else ""
         if v is None or parts[0] in ("hundred", "thousand", "million", "billion", "grand"):  # "a half million"
             out.extend(words[i:j])
             i = j
@@ -277,12 +309,12 @@ def numerals(words: list[dict]) -> list[dict]:
             text, last = f"{int(v) * 100 + _DECADES[nxt]}s", j + 1
         elif year:  # "twenty twenty-five" -> "2025"
             text, last = str(int(v)), j
-        elif v < 10 and not (money or pct):
-            out.extend(words[i:j])
+        elif v < 10 and v == int(v) and not (money or pct) and not (card_values and v in card_values):
+            out.extend(words[i:j])  # news style spells out one to nine, unless a card shows the figure
             i = j
             continue
         else:
-            text = ("$" if money else "") + _fmt_num(v) + ("%" if pct else "")
+            text = ("$" if money else "") + (_fmt_num(v) if pct else _fmt_big(v)) + ("%" if pct else "")
             last = j + (1 if money or pct else 0)
         tail = re.search(r"[,.;:!?\"')\]]*$", words[last - 1]["text"]).group(0)
         out.append({**words[i], "text": text + tail, "t1": words[last - 1]["t1"]})
@@ -324,12 +356,13 @@ def apply_fixes(text: str, fixes: dict) -> str:
     return text
 
 
-def cues(words: list[dict], cfg: dict, total: float) -> list[dict]:
-    """[{"t0", "t1", "text"}] in output time. Each cue holds until the next starts (up to 0.6 s later)."""
+def cues(words: list[dict], cfg: dict, total: float, card_values: set[float] | None = None) -> list[dict]:
+    """[{"t0", "t1", "text"}] in output time. Each cue holds until the next starts (up to 0.6 s later).
+    card_values: figures shown on this cut's cards, so the caption under "8 weeks" says 8, not eight."""
     c = cfg["captions"]
     out = []
     if c.get("numerals", True):
-        words = numerals(words)
+        words = numerals(words, card_values)
     chunks = chunk(words, int(c.get("max_words", 7)), int(c.get("max_chars", 32)))
     for k, ch in enumerate(chunks):
         text = apply_fixes(" ".join(w["text"] for w in ch), c.get("fixes") or {})

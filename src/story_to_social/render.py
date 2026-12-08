@@ -20,9 +20,11 @@ from typing import Any
 from . import captions as cap
 from .graphics import caption_png, frame_size, overlay_png, tag_png
 from .speakers import speaker_info
+from .textnorm import numbers_in
 from .util import S2SError, ffmpeg, probe, run
 
 PUNCH_IN = 1.12
+REFRAME_MAX = 0.10  # largest sideways slide on a punch-in, as a share of output width (x shift 0.5)
 
 
 def _video_filter(W: int, H: int, fps: str, layout: str, zoom: float, shift: float = 0.0) -> str:
@@ -35,8 +37,10 @@ def _video_filter(W: int, H: int, fps: str, layout: str, zoom: float, shift: flo
             f"[bg][fg]overlay=(W-w)/2:(H-h)/2:shortest=1,{tail}"
         )
     zw, zh = int(math.ceil(W * zoom / 2) * 2), int(math.ceil(H * zoom / 2) * 2)
-    # a punched-in shot also slides a little sideways, the way an operator reframes between answers
-    x = f"(in_w-{W})/2+{shift:.4f}*(in_w-{W})/2"
+    # a punched-in shot also slides a little sideways, the way an operator reframes between answers. The
+    # slide is capped at REFRAME_MAX of the output width: when a 16:9 source is cropped to 9:16 the crop
+    # slack is ~1.3x the frame width, and a slide proportional to it pushed the speaker out of frame.
+    x = f"(in_w-{W})/2+{shift:.4f}*min((in_w-{W})/2,{REFRAME_MAX * W:.1f})"
     return f"scale={zw}:{zh}:force_original_aspect_ratio=increase,crop={W}:{H}:x='{x}',{tail}"
 
 
@@ -178,6 +182,9 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
         layers: list[tuple[Path, float, float, int, int]] = []
         accent = cfg["brand"].get("accent", "#E4572E")
         font_path = str(r.get("font") or "")
+        held_label = "Held \u00b7 editorial review"
+        if held:  # the watermark goes under the cards and captions, so it never runs through a headline
+            layers.append((tag_png(held_label, W, H, work / "tag_mark.png", part="mark"), 0.0, total, 0, 0))
         for i, ov in enumerate(edl["overlays"]):
             ov = dict(ov)
             if ov["type"] == "lower_third":
@@ -187,7 +194,8 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
                 ov.update(name=info["name"], title=info.get("title", ""))
             png = overlay_png(ov, W, H, work / f"ov_{i:02d}.png", accent, font_path)
             layers.append((png, ov["t0"], ov["t1"], 0, 0))
-        cue_list = cap.cues(edl["words"], cfg, float(edl.get("speech_s", total)))
+        shown = {v for o in edl["overlays"] for v in numbers_in(f"{o.get('value', '')} {o.get('text', '')}")}
+        cue_list = cap.cues(edl["words"], cfg, float(edl.get("speech_s", total)), shown)
         if cfg["captions"].get("enabled", True):
             hl = cfg["captions"].get("highlight", True)
             hl_col = str(cfg["captions"].get("highlight_color") or accent)
@@ -207,8 +215,8 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
                         c["text"], W, H, work / f"cap_{i:03d}_{k:02d}.png", font_path, highlight=k, accent=hl_col
                     )
                     layers.append((png, a, b, x, y))
-        if held:  # over everything, end card included
-            layers.append((tag_png("Held \u00b7 editorial review", W, H, work / "tag_review.png"), 0.0, total, 0, 0))
+        if held:  # the bands go over everything, end card included
+            layers.append((tag_png(held_label, W, H, work / "tag_review.png", part="bands"), 0.0, total, 0, 0))
         if edl.get("scratch"):
             layers.append((tag_png("Scratch VO", W, H, work / "tag_scratch.png", "#B8860B"), 0.0, total, 0, 0))
         # 4. loudness (two-pass) + final encode

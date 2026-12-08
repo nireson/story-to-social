@@ -270,9 +270,14 @@ def place_overlays(
     counted = [o for o in out if o["type"] not in EXEMPT]
     dropped = {id(o) for o in sorted(counted, key=lambda o: (PRIORITY.get(o["type"], 9), o["t0"]))[cap:]}
     busy_until, keep = 0.0, []
-    for o in out:
-        if id(o) in dropped:
-            continue
+    pending = [o for o in out if id(o) not in dropped]
+    while pending:
+        # of the graphics already due, the one whose moment ends first goes next: a stat tied to a short
+        # hook comes before a name tag that can stay up for the speaker's whole run
+        start = max(busy_until, min(x["t0"] for x in pending))
+        due = [x for x in pending if x["t0"] <= start + 1e-6]
+        o = min(due, key=lambda x: (x["type"] != "hook_text", x["_beat_end"], PRIORITY.get(x["type"], 9)))
+        pending.remove(o)
         if o["t0"] < busy_until:  # delay it, but it must still sit on the moment it belongs to
             d = o["t1"] - o["t0"]
             o["t0"] = busy_until + 0.15
@@ -290,6 +295,7 @@ def place_overlays(
                     continue
         busy_until = o["t1"]
         keep.append(o)
+    keep.sort(key=lambda o: o["t0"])
     for o in keep:
         o.pop("_beat_end", None)
         o.pop("_fallbacks", None)

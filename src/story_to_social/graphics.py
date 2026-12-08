@@ -7,6 +7,8 @@ Pillow instead of ffmpeg's drawtext/subtitles filters means any ffmpeg build wor
 
 from __future__ import annotations
 
+import itertools
+import re
 from functools import cache
 from pathlib import Path
 
@@ -71,27 +73,62 @@ def _text_w(draw: ImageDraw.ImageDraw, text: str, f: ImageFont.FreeTypeFont | Im
     return draw.textlength(text, font=f)
 
 
+_GLUE_NEXT = {"million", "billion", "thousand", "trillion", "percent", "%", "am", "pm", "a.m.", "p.m."}
+
+
+def _glue(words: list[str]) -> list[str]:
+    """Figures that must not break across lines: "$4.2 million", "11 of 32", "40 percent" (joined with a
+    no-break space; turned back into a space when the line is drawn)."""
+    out, i = [], 0
+    while i < len(words):
+        w = words[i]
+        if (
+            re.search(r"\d", w)
+            and i + 2 < len(words)
+            and words[i + 1].lower() == "of"
+            and re.search(r"\d", words[i + 2])
+        ):
+            w = f"{w}\u00a0of\u00a0{words[i + 2]}"
+            i += 2
+        if re.search(r"\d", w) and i + 1 < len(words) and words[i + 1].lower().strip(",.;:") in _GLUE_NEXT:
+            w = f"{w}\u00a0{words[i + 1]}"
+            i += 1
+        out.append(w)
+        i += 1
+    return out
+
+
 def wrap(text: str, f: ImageFont.FreeTypeFont | ImageFont.ImageFont, maxw: float, max_lines: int = 2) -> list[str]:
-    """Balanced lines: the split that makes the longest line shortest (no long line over a one-word line)."""
+    """Balanced lines: the fewest lines (up to max_lines) that fit, split so the longest line is as short
+    as possible. No lone word on the last line, and no figure split from its unit."""
     d = ImageDraw.Draw(Image.new("L", (1, 1)))
-    words = text.split()
-    if _text_w(d, text, f) <= maxw or len(words) < 2:
+    if _text_w(d, text, f) <= maxw or len(text.split()) < 2:
         return [text]
-    if max_lines == 2:
-        best = min(
-            range(1, len(words)),
-            key=lambda k: max(_text_w(d, " ".join(words[:k]), f), _text_w(d, " ".join(words[k:]), f)),
-        )
-        return [" ".join(words[:best]), " ".join(words[best:])]
-    lines, cur = [], ""
-    for w in words:
-        t = f"{cur} {w}".strip()
-        if cur and _text_w(d, t, f) > maxw:
-            lines.append(cur)
-            cur = w
-        else:
-            cur = t
-    return [*lines, cur]
+    toks = _glue(text.split())
+    if len(toks) < 2:
+        return [text]
+    memo: dict[tuple[int, int], float] = {}
+
+    def width(a: int, b: int) -> float:
+        if (a, b) not in memo:
+            memo[(a, b)] = _text_w(d, " ".join(toks[a:b]).replace("\u00a0", " "), f)
+        return memo[(a, b)]
+
+    best = None
+    for n in range(2, min(max(2, max_lines), len(toks)) + 1):
+        best = None
+        for cuts in itertools.combinations(range(1, len(toks)), n - 1):
+            bounds = list(zip((0, *cuts), (*cuts, len(toks)), strict=True))
+            ws = [width(a, b) for a, b in bounds]
+            mean = sum(ws) / len(ws)
+            # among splits that fit, the most even; if none fits, the one with the shortest longest line
+            key = (0.0, sum((w - mean) ** 2 for w in ws)) if max(ws) <= maxw else (1.0, max(ws))
+            if best is None or key < best[0]:
+                best = (key, bounds)
+        if best and best[0][0] == 0.0:
+            break
+    assert best is not None
+    return [" ".join(toks[a:b]).replace("\u00a0", " ") for a, b in best[1]]
 
 
 def sentence_case(text: str) -> str:
@@ -312,20 +349,22 @@ def _end_card(im: Image.Image, ov: dict, accent: str, font_path: str) -> None:
 
 def _badge(im: Image.Image, text: str, font_path: str) -> None:
     """A fixed source tag, top left, opposite the outlet mark: "Courtesy WXYZ", "File video". Same size and
-    place on every frame, end card included."""
+    place on every frame, end card included. Cap height is about 2.2% of the short edge, so it stays
+    readable on a phone."""
     W, H = im.size
     u = min(W, H) / 1080
-    f = font(int(24 * u), font_path, "bold")
+    fs = int(34 * u)
+    f = font(fs, font_path, "bold")
     d = ImageDraw.Draw(im)
     label = text.upper()
     tw = _text_w(d, label, f)
     x0 = W * 0.06
     y = _top_y(W, H, u)
-    pad = 14 * u
+    pad = 18 * u
     d.rounded_rectangle(
-        (x0, y - pad * 0.6, x0 + tw + pad * 2, y + 30 * u + pad * 0.9), radius=int(8 * u), fill=(10, 10, 12, 170)
+        (x0, y - pad * 0.7, x0 + tw + pad * 2, y + fs * 1.18 + pad * 0.8), radius=int(10 * u), fill=(10, 10, 12, 180)
     )
-    d.text((x0 + pad, y + 3 * u), label, font=f, fill=(255, 255, 255, 210))
+    d.text((x0 + pad, y + 2 * u), label, font=f, fill=(255, 255, 255, 225))
 
 
 def _top_y(W: int, H: int, u: float) -> float:
@@ -337,23 +376,19 @@ def _bug(im: Image.Image, name: str, accent: str, font_path: str) -> None:
     """A small outlet wordmark, top right inside the platform safe area."""
     W, H = im.size
     u = min(W, H) / 1080
-    f = font(int(30 * u), font_path, "bold")
+    fs = int(38 * u)
+    f = font(fs, font_path, "bold")
     d = ImageDraw.Draw(im)
     text = name.upper()
     tw = _text_w(d, text, f)
     x1 = W - W * 0.06
     y = _top_y(W, H, u)
-    pad = 14 * u
-    d.rounded_rectangle(
-        (x1 - tw - pad * 2 - 10 * u, y - pad * 0.6, x1, y + 30 * u + pad * 0.9),
-        radius=int(8 * u),
-        fill=(10, 10, 12, 150),
-    )
-    d.rectangle(
-        (x1 - tw - pad * 2 - 10 * u, y - pad * 0.6, x1 - tw - pad * 2 - 4 * u, y + 30 * u + pad * 0.9),
-        fill=hex_rgba(accent),
-    )
-    d.text((x1 - tw - pad, y), text, font=f, fill=(255, 255, 255, 235))
+    pad = 18 * u
+    top, bot = y - pad * 0.7, y + fs * 1.18 + pad * 0.8
+    left = x1 - tw - pad * 2 - 10 * u
+    d.rounded_rectangle((left, top, x1, bot), radius=int(10 * u), fill=(10, 10, 12, 160))
+    d.rectangle((left, top, left + 7 * u, bot), fill=hex_rgba(accent))
+    d.text((x1 - tw - pad, y), text, font=f, fill=(255, 255, 255, 240))
 
 
 def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str = "") -> Path:
@@ -399,15 +434,22 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
     return out
 
 
-def tag_png(text: str, W: int, H: int, out: Path, color: str = "#D7263D") -> Path:
+def tag_png(text: str, W: int, H: int, out: Path, color: str = "#D7263D", part: str = "all") -> Path:
     """A held or scratch render must be impossible to mistake for a final, even as a cropped screenshot:
-    a full-width band at the top and bottom of the frame, plus a diagonal watermark across the middle."""
+    a full-width band at the top and bottom of the frame, plus a diagonal watermark across the middle.
+    part="mark" draws only the watermark (the renderer lays it under the cards and captions so it never
+    crosses a headline), part="bands" only the bands (on top of everything)."""
     u = min(W, H) / 1080
     im = _canvas(W, H)
+    label = text.upper()
+    if part == "bands":
+        _tag_bands(im, label, color, u)
+        im.save(out)
+        return out
     wm = Image.new("RGBA", (int(max(W, H) * 1.2), int(170 * u)), (0, 0, 0, 0))
     wd = ImageDraw.Draw(wm)
-    wf = font(int(104 * u), "", "bold")
-    label = text.upper()
+    # the same share of the frame in every aspect: a square frame has less room along its diagonal
+    wf = fit_font(label, int(104 * u), int(48 * u), (0.95 if H > W else 0.8) * min(W, H) * 1.25, "")
     ww = _text_w(wd, label, wf)
     wd.text(
         ((wm.width - ww) / 2, 18 * u),
@@ -422,6 +464,14 @@ def tag_png(text: str, W: int, H: int, out: Path, color: str = "#D7263D") -> Pat
     ox, oy = (W - wm.width) // 2, (H - wm.height) // 2
     box = (max(0, -ox), max(0, -oy), max(0, -ox) + min(W, wm.width), max(0, -oy) + min(H, wm.height))
     im.alpha_composite(wm.crop(box), dest=(max(0, ox), max(0, oy)))
+    if part == "all":
+        _tag_bands(im, label, color, u)
+    im.save(out)
+    return out
+
+
+def _tag_bands(im: Image.Image, label: str, color: str, u: float) -> None:
+    W, H = im.size
     d = ImageDraw.Draw(im)
     f = font(int(34 * u), "", "bold")
     band = int(64 * u)
@@ -429,5 +479,3 @@ def tag_png(text: str, W: int, H: int, out: Path, color: str = "#D7263D") -> Pat
         d.rectangle((0, y, W, y + band), fill=hex_rgba(color, 235))
         tw = _text_w(d, label, f)
         d.text(((W - tw) / 2, y + (band - 34 * u) / 2 - 2 * u), label, font=f, fill=(255, 255, 255, 255))
-    im.save(out)
-    return out
