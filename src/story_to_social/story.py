@@ -183,10 +183,14 @@ def load_story(src: str, cfg: dict) -> dict:
                 title = m.group(1).strip()
     body = fold(body)
     if len(body.split()) < 40:
-        raise S2SError(
-            f"story text is too short ({len(body.split())} words): extraction probably failed. "
-            "Pass the article as a .txt file."
-        )
+        n = len(body.split())
+        if kind in ("url", "html"):
+            hint = "extraction probably failed. Save the article text to a .txt file and pass that instead."
+        elif n == 0:
+            hint = f"the file {Path(src).name} is empty." if kind not in ("text",) else "the text is empty."
+        else:
+            hint = "pass the full article text (at least 40 words) so the tool can tell what it covered."
+        raise S2SError(f"story text is too short ({n} words): {hint}")
     body = body.replace("\r\n", "\n").replace("\r", "\n")
     if re.search(r"\n[ \t]*\n", body):  # blank-line paragraphs: single newlines are hard wraps
         paras = [re.sub(r"\s*\n\s*", " ", p).strip() for p in re.split(r"\n[ \t]*\n", body) if p.strip()]

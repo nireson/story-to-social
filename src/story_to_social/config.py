@@ -132,7 +132,31 @@ def _default_at(parts: list[str]) -> tuple[bool, Any]:
     return True, node
 
 
+# natural guesses that difflib can't reach ("outlet" is nothing like "name")
+ALIASES = {
+    "brand.outlet": "brand.name",
+    "brand.publication": "brand.name",
+    "brand.website": "brand.site",
+    "brand.url": "brand.site",
+    "brand.color": "brand.accent",
+    "brand.colour": "brand.accent",
+    "brand.tags": "brand.hashtags",
+    "speakers": "brand.speakers",
+    "outlet": "brand.name",
+    "site": "brand.site",
+    "hashtags": "brand.hashtags",
+    "targets": "plan.targets",
+    "aspects": "plan.aspects",
+    "plan.lengths": "plan.targets",
+    "plan.length": "plan.targets",
+    "llm.ollama.model": "llm.ollama_model",
+}
+
+
 def _suggest(parts: list[str]) -> str:
+    alias = ALIASES.get(".".join(parts))
+    if alias:
+        return f" (did you mean {alias}?)"
     parent: Any = DEFAULTS
     for p in parts[:-1]:
         parent = parent.get(p, {}) if isinstance(parent, dict) else {}

@@ -125,16 +125,16 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     for b in ("ffmpeg", "ffprobe"):
         found = shutil.which(b)
         ok &= bool(found)
-        print(f"{'ok ' if found else 'MISSING'} {b}")
+        print(f"{'ok' if found else 'MISSING':<8}{b}")
     prov = cfg["llm"]["provider"]
     if prov == "anthropic":
         has = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
         print(
-            f"{'ok ' if has else 'note'} anthropic: {cfg['llm']['model']}"
+            f"{'ok' if has else 'note':<8}anthropic: {cfg['llm']['model']}"
             + ("" if has else " (ANTHROPIC_API_KEY not set: rules-only planning)")
         )
     elif prov != "ollama":
-        print("info llm: none (rules-only planning)")
+        print(f"{'info':<8}llm: none (rules-only planning)")
     if prov == "ollama" or shutil.which("ollama"):
         from .llm import ollama_status
 
@@ -142,18 +142,18 @@ def cmd_doctor(a: argparse.Namespace) -> int:
         st, detail = ollama_status(url, model)
         need = prov == "ollama"
         if st == "ok":
-            print(f"ok   ollama: {model} at {url} ({detail})")
+            print(f"{'ok':<8}ollama: {model} at {url} ({detail})")
         elif st == "missing":
-            print(f"{'MISSING' if need else 'info'} ollama model {model}: run `ollama pull {model}` ({detail})")
+            print(f"{'MISSING' if need else 'info':<8}ollama model {model}: run `ollama pull {model}` ({detail})")
         else:
-            print(f"{'MISSING' if need else 'info'} ollama not reachable at {url} (start it with `ollama serve`)")
+            print(f"{'MISSING' if need else 'info':<8}ollama not reachable at {url} (start it with `ollama serve`)")
         ok &= st == "ok" or not need
     try:
         import faster_whisper  # type: ignore[import-not-found]  # noqa: F401
 
-        print("ok  faster-whisper (jobs can run without a transcript)")
+        print(f"{'ok':<8}faster-whisper (jobs can run without a transcript)")
     except ImportError:
-        print("info faster-whisper not installed (a word- or cue-timed transcript is required)")
+        print(f"{'info':<8}faster-whisper not installed (a word- or cue-timed transcript is required)")
     return 0 if ok else 1
 
 

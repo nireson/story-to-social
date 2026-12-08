@@ -177,7 +177,13 @@ class Job:
         if fmt == "auto":
             fmt, reasons = detect_format(units, float(self.meta["duration"]), bool(story), bool(reporters))
         self.meta.update(format=fmt, format_reasons=reasons)
-        log(f"analyze: {len(units)} units; vs story {nov.get('summary') or 'n/a'}; format {fmt}")
+        summ = nov.get("summary") or {}
+        order = ["new", "partial", "quoted", "covered", "question", "minor"]
+        names = {"question": "questions", "minor": "short"}
+        vs = ", ".join(
+            f"{summ[k]} {names.get(k, k)}" for k in sorted(summ, key=lambda k: order.index(k) if k in order else 9)
+        )
+        log(f"analyze: {len(units)} units; vs story: {vs or 'no story'}; format {fmt}")
         self.save_meta()
 
     def ctx(self) -> Ctx:
@@ -212,9 +218,18 @@ class Job:
             self.meta.pop("fallback_reason", None)
         log(f"plan: {len(result['cuts'])} cuts via {result['source']}")
         if not result["cuts"]:
-            raise S2SError(
-                "no cut could be planned: is there enough speech for the target lengths? Try --set plan.targets=[20]"
+            avail = sum(
+                u.get("dur_tight", u["dur"]) for u in ctx.units if not u.get("reporter") and u["n_content"] >= 3
             )
+            shortest = min((int(t) for t in ctx.cfg["plan"]["targets"]), default=0)
+            fit = int(max(5, (avail * 0.6) // 5 * 5))
+            hint = (
+                f"the interview has about {avail:.0f}s of usable speech, too little for a {shortest}s cut. "
+                f"Try --set 'plan.targets=[{fit}]'"
+                if avail and fit < shortest
+                else "is there enough usable speech for the target lengths?"
+            )
+            raise S2SError(f"no cut could be planned: {hint}")
         self.save_meta()
         return result["cuts"]
 
@@ -232,7 +247,8 @@ class Job:
         counts: dict[str, int] = {}
         for c in cuts:
             counts[c["editorial"]["status"]] = counts.get(c["editorial"]["status"], 0) + 1
-        log(f"editorial: {counts}")
+        names = {"ok": "ready", "warn": "ready with notes", "blocked": "held"}
+        log("editorial: " + ", ".join(f"{n} {names.get(k, k)}" for k, n in counts.items()))
         return cuts
 
     def render(self, only: list[str] | None = None, aspects: list[str] | None = None) -> dict[str, dict]:

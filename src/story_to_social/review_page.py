@@ -84,7 +84,7 @@ padding:22px;margin:0 0 20px;display:flex;gap:26px;align-items:flex-start}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 0}
 .chip{font-size:11.5px;padding:2px 8px;border-radius:6px;background:#efeee9;color:#3d3d42;white-space:nowrap}
 .chip.pass{background:#e3f3e7;color:var(--ok)}.chip.fail{background:#fde4e1;color:var(--block)}
-.dl{margin:10px 0 0;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.dl{margin:10px 0 0;font-size:13px}
 .dl a{color:var(--muted)}
 .body{flex:1;min-width:0}
 .cut h3{font:700 21px/1.25 Georgia,serif;margin:2px 0 6px}
@@ -138,7 +138,16 @@ border-radius:4px;white-space:nowrap}
 .tag.minor{background:#f2f1ed;color:#6b6b6b}
 .gfx{margin:14px 0 0;font-size:13.5px}
 .gfx li{margin:2px 0}.gfx .t{color:var(--muted);font-size:12.5px}
-.gfx .miss{color:var(--block)}
+.gfx .miss{color:var(--muted)}
+.gfx .miss .drop{font:700 10px/1.6 -apple-system,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+background:#ecebe6;color:#5f6068;border-radius:4px;padding:0 5px;margin-right:4px}
+.heldwhy{background:#fdeceb;color:#7d1414;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+details.more{margin:0 0 10px;font-size:13.5px}
+details.more summary{cursor:pointer;color:var(--muted)}
+details.more .issue{margin-top:8px}
+.dl .row{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:2px 0}
+.dl .row b{font-size:12px;min-width:34px}
+.dl .row .q{font-size:11.5px;color:var(--muted)}
 .social{margin:16px 0 0;background:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px;position:relative}
 .social h4{margin:0 0 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .social .held{color:var(--block);font-weight:700}
@@ -154,6 +163,7 @@ details.notes{margin:14px 0 0;font-size:13px;color:var(--muted)}
 .story .by{font-size:12px;color:var(--muted);font-family:-apple-system,sans-serif}
 tr.q td{color:#6b6b72}tr.minor td{color:#6b6b72}
 tr.used td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+@media (min-width:761px){.story{position:sticky;top:16px;align-self:start}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:0 0 12px}
 footer{margin:40px 0 0;color:var(--muted);font-size:12.5px;text-align:center}
 a:focus-visible,button:focus-visible,video:focus-visible,summary:focus-visible{outline:2px solid var(--accent);
@@ -179,6 +189,8 @@ table.lines tr:first-child{display:none}
 table.lines td{border:0;padding:0}
 table.lines td.said{grid-column:1/-1;order:5}
 table.lines td.n{width:auto}
+table.lines tr.used{box-shadow:inset 3px 0 0 var(--accent);padding-left:10px}
+table.lines tr.used td:first-child{box-shadow:none}
 }
 """
 
@@ -251,8 +263,9 @@ def _graphics(c: dict, rendered: list[dict] | None, brand: dict) -> str:
                 g["type"] == o["type"] and _graphic_text(g, brand) == _graphic_text(o, brand) for g in rendered
             ):
                 items.append(
-                    f"<li class=miss><b>{E(GRAPHIC_NAMES.get(o['type'], o['type']))}</b> not shown: no free slot "
-                    f"(one graphic on screen at a time) &middot; {E(_graphic_text(o, brand))}</li>"
+                    f"<li class=miss><span class=drop>dropped</span><b>{E(GRAPHIC_NAMES.get(o['type'], o['type']))}"
+                    f"</b> &middot; {E(_graphic_text(o, brand))} <span class=t>(no free slot: one graphic on "
+                    "screen at a time)</span></li>"
                 )
     else:
         for o in planned:
@@ -275,9 +288,30 @@ def beat_label(c: dict, b: Any) -> str:
     return f"beat {k + 1}" + (f" ({role})" if role else "")
 
 
+_SEV = {"block": 0, "warn": 1}
+
+
 def _issues(c: dict) -> str:
+    """Holds first, then checks; rule findings before model ones. Model warnings the vetting step marked
+    as unclear go in a collapsed list under the rest, so they never push a real finding down."""
+    issues = sorted(
+        (c.get("editorial") or {}).get("issues") or [],
+        key=lambda i: (_SEV.get(i.get("severity"), 2), i.get("by") == "model"),
+    )
+    main = [i for i in issues if not (i.get("by") == "model" and i.get("note") and i.get("severity") != "block")]
+    soft = [i for i in issues if i not in main]
+    html = _issue_list(c, main)
+    if soft:
+        html += (
+            f"<details class=more><summary>{len(soft)} more model note{'s' if len(soft) != 1 else ''} "
+            "(unclear or unquoted; read if you have time)</summary>" + _issue_list(c, soft) + "</details>"
+        )
+    return html
+
+
+def _issue_list(c: dict, issues: list[dict]) -> str:
     out = []
-    for i in (c.get("editorial") or {}).get("issues") or []:
+    for i in issues:
         sev = i.get("severity", "warn")
         who = {"rules": "rule check", "model": "model review", "system": "after render"}.get(
             i.get("by", ""), i.get("by", "")
@@ -287,7 +321,8 @@ def _issues(c: dict) -> str:
         hd = f"{'Hold' if sev == 'block' else 'Check'} &middot; {E(i.get('kind', ''))}{beat} &middot; {E(who)}"
         fix = f"<div class=fix><b>Fix:</b> {E(i['fix'])}</div>" if i.get("fix") else ""
         note = f"<div class=note>{E(i['note'])}</div>" if i.get("note") else ""
-        prob = i["problem"][:1].upper() + i["problem"][1:]
+        text = i.get("full") or i["problem"]
+        prob = text[:1].upper() + text[1:]
         out.append(f"<div class='issue {E(sev)}'><div class=hd>{hd}</div>{E(prob)}{fix}{note}</div>")
     return "".join(out)
 
@@ -364,13 +399,25 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
             f"src='render/{E(main['video'])}' "
             f"poster='render/{E(main['cover'])}'></video>{_qc_chips(main)}<div class=dl>"
         )
-        for k in keys:
+        order = {"9x16": 0, "4x5": 1, "1x1": 2, "16x9": 3}
+        for k in sorted(keys, key=lambda k: order.get(k.rsplit("_", 1)[-1], 9)):
             r = renders[k]
             aspect = k.rsplit("_", 1)[-1]
-            player += f"<a href='render/{E(r['video'])}' download>MP4 {E(aspect)}</a>"
-            player += f"<a href='render/{E(r['srt'])}' download>SRT</a>"
-        player += f"<a href='render/{E(main['cover'])}' download>Cover</a>"
-        player += f"<a href='editplans/{E(keys[0])}.json'>Edit plan</a></div>"
+            qc = r.get("qc") or {}
+            lufs = (qc.get("checks") or {}).get("lufs")
+            qtxt = f"QC {qc.get('status', '?')}"
+            if isinstance(lufs, (int, float)):
+                qtxt += f" {float(lufs):.1f} LUFS"
+            player += (
+                f"<div class=row><b>{E(aspect.replace('x', ':'))}</b>"
+                f"<a href='render/{E(r['video'])}' download>MP4</a>"
+                f"<a href='render/{E(r['srt'])}' download>SRT</a>"
+                + (f"<a href='render/{E(r['cover'])}' download>Cover</a>" if r.get("cover") else "")
+                + f"<a href='editplans/{E(k)}.json'>Edit plan</a>"
+                + (f"<span class=q>{E(qtxt)}</span>" if qc and r is not main else "")
+                + "</div>"
+            )
+        player += "</div>"
     else:
         player += "<div class=chip>Not rendered yet: <code>s2s render</code></div>"
     player += "</div>"
@@ -394,6 +441,11 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
                 f"review band. Run <code>uv run s2s render {E(job.get('path') or job['name'])} --cuts "
                 f"{E(c['id'])}</code></div>"
             )
+    holds = [i for i in ed.get("issues") or [] if i.get("severity") == "block"]
+    if held(c) and holds:
+        first = re.split(r";\s+(?:check|confirm)\b", holds[0]["problem"])[0]
+        more = f" (and {len(holds) - 1} more hold{'s' if len(holds) > 2 else ''})" if len(holds) > 1 else ""
+        body.append(f"<div class=heldwhy><b>Held because</b> {E(first[:1].lower() + first[1:])}{E(more)}</div>")
     body.append(_issues(c))
     if held(c):
         jp = job.get("path") or job["name"]
@@ -547,7 +599,7 @@ def render_page(
     dur = job.get("duration")
     meta = [
         f"Source <b>{E(job.get('video_name') or '')}</b>" + (f" ({tc(dur)})" if dur else ""),
-        f"Format <b>{E(job.get('format') or '')}</b>",
+        f"Job format <b>{E(job.get('format') or '')}</b>",
         f"Planner <b>{E(planner)}</b>",
     ]
     if job.get("run_seconds"):
@@ -595,7 +647,11 @@ def render_page(
         n_sent = len([s for s in (story or {}).get("sentences", []) if not s.get("headline")])
         used_by_story = len(cov) + len(part)
         bits = [f"{n} {w}" for n, w in ((len(cov), "quoted or covered"), (len(part), "in part")) if n]
-        story_detail = (", ".join(bits) + f"; {n_sent} sentences in all.") if bits else f"{n_sent} sentences in all."
+        story_detail = (
+            (" &middot; ".join(bits) + f" &middot; the story runs {n_sent} sentences")
+            if bits
+            else (f"The story runs {n_sent} sentences")
+        )
         head.append(
             "<div class=gap>"
             f"<div><h3>Only in the interview</h3><span class=big>{secs:.0f}</span> "
