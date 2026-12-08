@@ -175,7 +175,8 @@ def build_edl(cut: dict, words: list[dict], cfg: dict, video: str, video_dur: fl
                     }
                 )
             b_start = t0
-        beat_spans.append((b_start or (items[-1]["t1"] if items else 0.0), items[-1]["t1"] if items else 0.0))
+        end = items[-1]["t1"] if items else 0.0
+        beat_spans.append((b_start if b_start is not None else end, end))
     total = float(Fraction(q.frames) / fps)
     overlays = place_overlays(cut, beat_spans, cap_words, cfg, total) if beat_spans else []
     return {
@@ -250,6 +251,17 @@ def place_overlays(
             o["t0"] = b0 + 0.15
             o["t1"] = min(total, max(o["t0"] + 2.2, min(b1, o["t0"] + 3.6)))
         elif t == "lower_third":
+            # the name can stay up while the same person keeps talking in the next beats
+            bj = bi
+            beats = cut.get("beats", [])
+            while (
+                bj + 1 < len(beat_spans)
+                and bj + 1 < len(beats)
+                and beats[bj + 1].get("type") == "sot"
+                and beats[bj + 1].get("speaker") == beats[bi].get("speaker")
+            ):
+                bj += 1
+            b1 = beat_spans[bj][1]
             o["t0"] = b0 + 0.35
             o["t1"] = min(total, o["t0"] + float(g["lower_third_s"]), b1)
         else:

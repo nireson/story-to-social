@@ -20,7 +20,7 @@ from .speakers import speaker_info
 from .textnorm import FILLERS, content_stems, norm_token, numbers_in, split_sentences
 from .timeline import span_duration
 from .units import hook_score
-from .util import log
+from .util import S2SError, log
 
 ROLES = {"hook", "context", "evidence", "tension", "turn", "payoff", "button"}
 OVERLAYS = {"hook_text", "subject", "stat", "label", "context", "lower_third"}
@@ -164,11 +164,18 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
             if not isinstance(cut, dict):
                 errs.append(f"angle {aid}: each cut must be an object")
                 continue
+            # the job's configured lengths are the contract: a model can only pick among them
+            allowed_t = sorted({int(t) for t in cfg["plan"]["targets"]}) or [30]
             try:
-                target = round(float(cut.get("target_s")))
+                asked = round(float(cut.get("target_s")))
             except (TypeError, ValueError):
-                errs.append(f"angle {aid}: cut target_s must be a number")
-                continue
+                asked = None
+            target = min(allowed_t, key=lambda t: abs(t - asked)) if asked is not None else allowed_t[0]
+            if asked is not None and asked != target:
+                errs.append(
+                    f"angle {aid}: target_s {asked} is not a requested length; the job asks for "
+                    f"{allowed_t} (treated as {target}s)"
+                )
             cid = f"{aid}-{target}"
             while cid in seen:
                 cid += "b"
@@ -325,6 +332,11 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                 )
             if beats_out[0]["role"] != "hook":
                 cerr.append(f"{where}: the first beat must have role 'hook'")
+            if beats_out[0]["type"] == "sot" and any(ctx.by_id[u].get("reporter") for u in beats_out[0]["units"]):
+                cerr.append(
+                    f"{where}: the hook is the reporter's question ({beats_out[0]['units'][0]}); open on the "
+                    "speaker's answer instead"
+                )
             if not (target * (1 - tol) <= total <= target * (1 + tol)):
                 msg = (
                     f"{where}: estimated {total:.1f}s but target is {target}s (allowed "
@@ -359,6 +371,9 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     o2["speaker"] = beats_out[beat].get("speaker")
                 ovs.append({**o2, "beat": beat, "sources": srcs})
             csoft += csoft_ov
+            auto_id = _auto_lower_third(beats_out, ovs, ctx)
+            if auto_id:
+                ovs.append(auto_id)
             if hook_title_ok and fr["hook_title"] and not any(o["type"] == "hook_text" for o in ovs):
                 csoft.append(f"{where}: add a hook_text overlay (muted viewers)")
             social = cut.get("social") if isinstance(cut.get("social"), dict) else {}
@@ -396,7 +411,57 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     "_soft": csoft,
                 }
             )
+    errs += _overlap_issues(cuts, ctx)
     return cuts, errs, angles_out
+
+
+def _overlap_issues(cuts: list[dict], ctx: Ctx, soft: float = 0.3, hard: float = 0.6) -> list[str]:
+    """Angles must be different stories: flag a cut that reuses much of another angle's soundbites.
+    Over `soft` (share of the smaller cut's soundbite time) it goes back for repair; over `hard` the later
+    cut is dropped unless the repair fixes it."""
+
+    def dur(uid: str) -> float:
+        u = ctx.by_id.get(uid) or {}
+        return float(u.get("dur_tight", u.get("dur", 0.0)) or 0.0)
+
+    def units(c: dict) -> set[str]:
+        return {u for b in c["beats"] if b["type"] == "sot" for u in b["units"]}
+
+    out = []
+    for i, a in enumerate(cuts):
+        for b in cuts[i + 1 :]:
+            if a["angle"] == b["angle"]:
+                continue  # the same angle at two lengths is meant to share material
+            ua, ub = units(a), units(b)
+            shared = ua & ub
+            if not shared:
+                continue
+            base = min(sum(dur(u) for u in ua), sum(dur(u) for u in ub)) or 1.0
+            share = sum(dur(u) for u in shared) / base
+            if share <= soft:
+                continue
+            msg = (
+                f"cut {b['id']}: {share:.0%} of its soundbite time ({', '.join(sorted(shared))}) is also in "
+                f"{a['id']}; angles must be different stories, so pick other units for one of them"
+            )
+            out.append(msg)
+            (b["_errors"] if share > hard else b["_soft"]).append(msg)
+    return out
+
+
+def _auto_lower_third(beats_out: list[dict], ovs: list[dict], ctx: Ctx) -> dict | None:
+    """Every named on-camera speaker gets a name tag on their first soundbite, whether or not the plan
+    asked for one: an unidentified speaker is a standards miss, not a style choice."""
+    first = next((i for i, b in enumerate(beats_out) if b["type"] == "sot"), None)
+    if first is None:
+        return None
+    spk = beats_out[first].get("speaker")
+    info = speaker_info(spk, ctx.brand)
+    if not info or not info.get("name") or info.get("is_reporter"):
+        return None
+    if any(o["type"] == "lower_third" and o.get("speaker") == spk for o in ovs):
+        return None
+    return {"type": "lower_third", "beat": first, "speaker": spk, "sources": [], "auto": True}
 
 
 def _overlay_problems(o, beats_out: list[dict], ctx: Ctx, hook_title_ok: bool) -> list[str] | None:
@@ -752,6 +817,15 @@ def _make_plan(ctx: Ctx) -> dict:
                 if dropped:
                     log(f"  kept {len(good)} valid model cuts, dropped {dropped}")
                 return {"source": "llm", "angles": angles, "cuts": good, "warnings": warn, "raw": data}
+        if not fallback_reason:
+            fallback_reason = "every cut the model planned failed validation: " + "; ".join(
+                (safe_normalize(data, ctx)[1] if data is not None else [])[:3]
+            )
+        if cfg["llm"].get("require"):
+            raise S2SError(
+                f"the {ctx.llm.label} planner produced no usable cuts ({fallback_reason[:300]}). Nothing was "
+                "rendered. Fix the backend, or add --allow-fallback to accept rules-only cuts (not air-ready)."
+            )
         log(f"  planner LLM produced no usable cuts ({fallback_reason[:200]}); using the rules-only planner")
     data = heuristic_plan(ctx, scores)
     cuts, errs, angles = safe_normalize(data, ctx)
@@ -1005,7 +1079,8 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
         opener = next((u for u in early if scores[u["id"]] >= cut_off), None)
         if opener:
             hooks = [opener] + [h for h in hooks if h is not opener]
-    angles, used_hooks = [], []
+    angles, used_hooks, used_units = [], [], set()
+    angle_units: list[dict[str, float]] = []
     for ai in range(int(p["angles"])):
         hook = next((h for h in hooks if all(abs(h["start"] - x["start"]) > 25 for x in used_hooks)), None) or next(
             (h for h in hooks if h not in used_hooks), None
@@ -1017,6 +1092,7 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
         for target in p["targets"]:
             mode = mode_req if mode_req != "auto" else ("vo_sot" if ctx.story else "soundbite")
             beats = []
+            skip = False
             total = 0.0
             ovs = [{"type": "hook_text", "text": _hook_text(hook), "sources": [hook["id"]]}] if fr["hook_title"] else []
             if mode != "vo":
@@ -1043,7 +1119,7 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
                         and u["dur"] <= 14
                         and (fr["reorder_body"] or u["start"] > hook["start"])
                     ],
-                    key=lambda u: -scores[u["id"]],
+                    key=lambda u: (u["id"] in used_units, -scores[u["id"]]),  # other angles' bites last
                 )
                 chosen = []
                 for u in body:
@@ -1055,6 +1131,14 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
                     if total >= target * (1 - tol * 0.5):
                         break
                 chosen.sort(key=lambda u: u["start"])
+                mine = {u["id"]: u.get("dur_tight", u["dur"]) for u in [hook, *chosen]}
+                for prev in angle_units:  # same measure as _overlap_issues
+                    shared = sum(d for k, d in mine.items() if k in prev)
+                    if shared > 0.6 * min(sum(mine.values()), sum(prev.values()) or 1.0):
+                        skip = True  # not enough different material for another angle: skip it, don't repeat one
+                if not skip:
+                    angle_units.append(mine)
+                used_units.update(mine)
                 for k, u in enumerate(chosen):
                     beats.append(
                         {"type": "sot", "role": "payoff" if k == len(chosen) - 1 else "evidence", "units": [u["id"]]}
@@ -1069,7 +1153,7 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
                 spk = hook.get("speaker")
                 if first_sot is not None and spk and speaker_info(spk, ctx.brand):
                     ovs.append({"type": "lower_third", "beat": first_sot, "speaker": spk})
-            if len(beats) < 2 and mode != "vo":
+            if skip or (len(beats) < 2 and mode != "vo"):
                 continue
             stems = [s for s in content_stems(hook["clean"]) if len(s) > 3][:2]
             tags = list(ctx.brand.get("hashtags") or []) + ["#" + s.capitalize() for s in stems]
@@ -1092,6 +1176,8 @@ def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
                     },
                 }
             )
+        if not cuts:
+            continue
         angles.append(
             {
                 "id": f"a{ai + 1}",

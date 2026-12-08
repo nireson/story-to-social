@@ -9,4 +9,6 @@ Flag only real problems:
 
 Severity: "block" = must fix before publishing; "warn" = an editor should look. Do not flag style, pacing or wording preferences. If a cut is fine, return no issues for it.
 
-Return ONLY JSON: {"cuts": [{"id": "a1-30", "issues": [{"severity": "block|warn", "kind": "meaning|fact|attribution|fairness|legal", "beat": 2, "problem": "...", "fix": "..."}]}]}
+Every issue must quote, in "quote", the exact words from the cut (soundbite, VO or on-screen text) that are the problem, copied character for character. A "block" without a quote that appears in the cut is treated as a warning. Write "problem" as one or two finished sentences stating the finding, not your reasoning: no "wait", no "let me re-read". If you are unsure, it is not a block.
+
+Return ONLY JSON: {"cuts": [{"id": "a1-30", "issues": [{"severity": "block|warn", "kind": "meaning|fact|attribution|fairness|legal", "beat": 2, "quote": "exact words from the cut", "problem": "...", "fix": "..."}]}]}

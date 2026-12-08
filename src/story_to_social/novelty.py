@@ -121,6 +121,9 @@ def score(units: list[dict], story: dict | None, cfg: dict, llm=None) -> dict:
         ]
         if border:
             _adjudicate(border[:120], story, res, llm, th)
+    for u in units:  # the reporter's own questions are not material the story "left out"
+        if u.get("reporter"):
+            res[u["id"]].update(label="question", novelty=None)
     counts = Counter(r["label"] for r in res.values())
     return {"has_story": True, "units": res, "summary": dict(counts)}
 
@@ -186,8 +189,14 @@ def packed(units: list[dict], nov: dict) -> str:
     lines = []
     for u in units:
         r = nov["units"][u["id"]]
-        tag = {"new": "NEW", "partial": "PART", "covered": "COV", "quoted": "QUOT", "minor": "  - ", "n/a": "    "}[
-            r["label"]
-        ]
+        tag = {
+            "new": "NEW",
+            "partial": "PART",
+            "covered": "COV",
+            "quoted": "QUOT",
+            "minor": "  - ",
+            "n/a": "    ",
+            "question": " Q  ",
+        }[r["label"]]
         lines.append(f"{u['id']} [{u['start']:7.2f}-{u['end']:7.2f}] {tag} {u.get('speaker') or ''}: {u['clean']}")
     return "\n".join(lines)

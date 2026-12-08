@@ -2,7 +2,7 @@
 llm:
   provider: anthropic          # anthropic | ollama | none
   model: claude-sonnet-5-5
-  # ollama_model: qwen3:14b
+  # ollama_model: qwen3.5:9b
   # ollama_url: http://127.0.0.1:11434
 
 plan:

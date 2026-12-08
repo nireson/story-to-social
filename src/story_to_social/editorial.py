@@ -4,6 +4,7 @@ review (rendered with a visible tag) until a person approves it with `s2s approv
 
 from __future__ import annotations
 
+import itertools
 import re
 
 from .prompts import review_prompt
@@ -143,7 +144,8 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                     break
             if cont_next:
                 pass
-            elif _danger(last) or last in COND:
+            elif not hard_stop and (_danger(last) or last in COND):
+                # "...on time and not." finishes its sentence; only a bite cut off on the word is a problem
                 add(block_neg, "meaning", bi, f"soundbite ends on '{words[w1]['text']}'", "end at a full stop")
             elif not hard_stop and ahead:
                 hit = next((w for w in near if _danger(norm_token(w["text"])) or norm_token(w["text"]) in COND), None)
@@ -283,6 +285,15 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 f'on-screen {o["type"]} "{text}" has no negation/qualifier but '
                 "its source does; check it doesn't flip the meaning",
             )
+        approx = dropped_approximation(text, srcs)
+        if approx and o["type"] in ("stat", "hook_text", "context", "label"):
+            add(
+                "block",
+                "fact",
+                o.get("beat"),
+                f'on-screen {o["type"]} states {approx[0]!r} as exact, but the source says "{approx[1]}" (an estimate)',
+                f'keep the qualifier on screen ("{approx[1]}") or attribute the figure',
+            )
         drift = qualifier_drift(text, srcs)
         if drift:
             add(
@@ -355,6 +366,46 @@ DRIFT_WORDS = {
 }
 
 
+APPROX = {"about", "around", "roughly", "nearly", "almost", "approximately", "some", "estimated", "maybe", "perhaps"}
+APPROX2 = {("more", "than"), ("less", "than"), ("fewer", "than"), ("up", "to"), ("at", "least"), ("close", "to")}
+
+
+def _approx_before(toks: list[str], i: int) -> str | None:
+    """The approximation word(s) right before token i ("about", "more than"), if any."""
+    if i >= 1 and toks[i - 1] in APPROX | {"over", "under"}:
+        return toks[i - 1]
+    if i >= 2 and (toks[i - 2], toks[i - 1]) in APPROX2:
+        return f"{toks[i - 2]} {toks[i - 1]}"
+    return None
+
+
+def dropped_approximation(text: str, sources: list[str]) -> tuple[str, str] | None:
+    """On-screen text that turns an estimate into a fact: the source says "about forty percent", the card
+    says "40%". Returns (number as shown, source phrase) for the first one found."""
+    shown = numbers_in(text, significant=True)
+    if not shown:
+        return None
+    ttoks = [norm_token(x) for x in text.split()]
+    if any(t in APPROX for t in ttoks) or any(pair in APPROX2 for pair in itertools.pairwise(ttoks)):
+        return None  # the card keeps a qualifier
+    for src in sources:
+        raw = (src or "").split()
+        toks = [norm_token(x) for x in raw]
+        for i in range(len(toks)):
+            q = _approx_before(toks, i)
+            if not q:
+                continue
+            j = i
+            while j < len(toks) and (_is_num_word({"text": raw[j]}) or toks[j] in ("percent", "and", "point")):
+                j += 1
+            vals = numbers_in(" ".join(raw[i:j])) if j > i else []
+            for v in shown:
+                if any(num_match(v, x, 0.005) for x in vals):
+                    phrase = " ".join(x.strip(",.;:") for x in raw[i - len(q.split()) : j])
+                    return (_f(v) + ("%" if "%" in text else ""), phrase)
+    return None
+
+
 def qualifier_drift(text: str, sources: list[str]) -> list[str]:
     """Fact-changing words in on-screen text that none of its sources contain (by stem)."""
     src = {stem(norm_token(w)) for s in sources for w in s.split()}
@@ -410,9 +461,10 @@ def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
                     errs.append(f"{c.get('id')}: severity must be block|warn")
         return errs
 
+    texts = {c["id"]: review_text(c, ctx) for c in cuts}
     for k in range(0, len(cuts), 4):
         batch = cuts[k : k + 4]
-        system, user = review_prompt([review_text(c, ctx) for c in batch])
+        system, user = review_prompt([texts[c["id"]] for c in batch])
         try:
             d = ctx.llm.json("review", system, user, validate=validate)
         except Exception as e:
@@ -439,17 +491,52 @@ def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
                 except (TypeError, ValueError):
                     m = re.search(r"\d+", str(beat))
                     beat = int(m.group(0)) if m else None
-                out.setdefault(c["id"], []).append(
-                    {
-                        "severity": i.get("severity", "warn"),
-                        "kind": i.get("kind", ""),
-                        "beat": beat,
-                        "problem": str(i.get("problem", "")),
-                        "fix": i.get("fix", ""),
-                        "by": "model",
-                    }
-                )
+                found = {
+                    "severity": i.get("severity", "warn"),
+                    "kind": i.get("kind", ""),
+                    "beat": beat,
+                    "problem": str(i.get("problem", "")),
+                    "fix": str(i.get("fix", "") or ""),
+                    "quote": str(i.get("quote", "") or ""),
+                    "by": "model",
+                }
+                vetted = vet_finding(found, texts.get(c.get("id"), ""))
+                if vetted:
+                    out.setdefault(c["id"], []).append(vetted)
     return out
+
+
+_THINKING = re.compile(
+    r"\b(wait[,.]|let me|let's re-?(read|check)|re-?read(ing)? the|checking the (user|input)|hmm|"
+    r"on second thought|i think|actually,? (the|wait)|the user('s)? (input|provided))",
+    re.I,
+)
+
+
+def _squash(t: str) -> str:
+    return re.sub(r"[^a-z0-9%$]+", " ", t.lower()).strip()
+
+
+def vet_finding(f: dict, cut_text: str) -> dict | None:
+    """A model finding holds a cut only when it reads as a finished judgment and quotes the words it is
+    about. Small local models sometimes return their reasoning ("Wait, checking the input again...") or
+    contradict themselves; those findings drop to a warning (or are discarded when empty) so a rambling
+    reviewer can't hold a clean cut."""
+    problem = f["problem"].strip()
+    if not problem:
+        return None
+    if _THINKING.search(problem) or len(problem) > 420:
+        f["problem"] = problem[:300].rstrip() + ("..." if len(problem) > 300 else "")
+        if f["severity"] == "block":
+            f["severity"] = "warn"
+            f["note"] = "model reasoning was unclear, so this is a warning, not a hold"
+        return f
+    if f["severity"] == "block":
+        q = _squash(f.get("quote") or "")
+        if not q or q not in _squash(cut_text):
+            f["severity"] = "warn"
+            f["note"] = "the model did not quote the words at issue, so this is a warning, not a hold"
+    return f
 
 
 def cut_fingerprint(cut: dict) -> str:

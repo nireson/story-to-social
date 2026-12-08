@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 import copy
+import difflib
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .util import S2SError
+from .util import S2SError, log
 
 DEFAULTS: dict[str, Any] = {
     "llm": {
         # anthropic = Claude API (ANTHROPIC_API_KEY); ollama = a local model; none = rules only
         "provider": "anthropic",
         "model": "claude-sonnet-5-5",
-        "ollama_model": "qwen3:14b",
+        "ollama_model": "qwen3.5:9b",  # the local model this was tested with; any Ollama chat model works
         "ollama_url": "http://127.0.0.1:11434",
+        "num_ctx": 32768,  # Ollama context ceiling; each call asks only for what its prompt needs
+        # require=True: if the model backend fails, stop with an error instead of falling back to rules.
+        # On by default when --llm is given on the command line.
+        "require": False,
         "max_tokens": 16000,
         "timeout_s": 600,
         "retries": 2,  # repair rounds when a JSON reply fails validation
@@ -51,7 +56,14 @@ DEFAULTS: dict[str, Any] = {
         "min_piece_s": 0.35,
         "hook_max_s": 8.0,
     },
-    "captions": {"enabled": True, "max_words": 7, "max_chars": 32, "fixes": {}},
+    "captions": {
+        "enabled": True,
+        "max_words": 6,
+        "max_chars": 28,
+        "highlight": True,  # colour the word being spoken
+        "highlight_color": "",  # default: the brand accent
+        "fixes": {},
+    },
     "graphics": {"max_per_30s": 3, "hook_text_s": 2.6, "subject_s": 2.8, "stat_s": 2.6, "lower_third_s": 3.2},
     "render": {
         "width": 1080,  # output width; height follows the aspect
@@ -83,18 +95,101 @@ def deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+# sections whose keys are the user's own (speaker labels, caption fixes), not settings
+FREE_FORM = {("brand", "speakers"), ("captions", "fixes"), ("brand", "reporter")}
+# optional settings that have no default value
+OPTIONAL = {
+    ("render", "font"),
+    ("render", "keep_work"),
+    ("plan", "max_speech_share"),
+    ("plan", "max_interview_share"),
+    ("brand", "logo"),
+}
+
+
+def _default_at(parts: list[str]) -> tuple[bool, Any]:
+    node: Any = DEFAULTS
+    for i, p in enumerate(parts):
+        if tuple(parts[:i]) in FREE_FORM:
+            return True, None  # anything goes inside a free-form section
+        if not isinstance(node, dict) or p not in node:
+            return tuple(parts[:2]) in OPTIONAL or tuple(parts[: i + 1]) in OPTIONAL, None
+        node = node[p]
+    return True, node
+
+
+def _suggest(parts: list[str]) -> str:
+    parent: Any = DEFAULTS
+    for p in parts[:-1]:
+        parent = parent.get(p, {}) if isinstance(parent, dict) else {}
+    near = difflib.get_close_matches(parts[-1], list(parent) if isinstance(parent, dict) else [], n=1)
+    return f" (did you mean {'.'.join([*parts[:-1], near[0]])}?)" if near else ""
+
+
+def _coerce(key: str, value: Any, default: Any) -> Any:
+    """Check a value against the type of its default; a scalar given for a list becomes a one-item list."""
+    if default is None:
+        return value
+    if isinstance(default, bool):
+        if isinstance(value, bool):
+            return value
+        raise S2SError(f"{key} must be true or false, got {value!r}")
+    if isinstance(default, (int, float)):
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+        raise S2SError(f"{key} must be a number, got {value!r}")
+    if isinstance(default, list):
+        items = value if isinstance(value, list) else [value]
+        if default and isinstance(default[0], (int, float)):
+            bad = [x for x in items if not isinstance(x, (int, float)) or isinstance(x, bool)]
+            if bad:
+                raise S2SError(f"{key} must be a list of numbers, e.g. [20, 45]; got {value!r}")
+        return items
+    if isinstance(default, dict):
+        if isinstance(value, dict):
+            return value
+        raise S2SError(f"{key} is a section; set one of its keys, e.g. {key}.{next(iter(default), 'x')}=...")
+    if isinstance(default, str):
+        return value if isinstance(value, str) else ("" if value is None else str(value))
+    return value
+
+
+def _check_tree(data: dict[str, Any], where: str, prefix: list[str] | None = None) -> None:
+    """Warn about unknown keys and reject wrong types in a YAML config file."""
+    for k, v in data.items():
+        parts = [*(prefix or []), str(k)]
+        known, default = _default_at(parts)
+        key = ".".join(parts)
+        if not known:
+            log(f"warning: {where}: unknown config key {key}{_suggest(parts)}; ignored")
+            continue
+        if isinstance(v, dict) and isinstance(default, dict) and tuple(parts) not in FREE_FORM:
+            _check_tree(v, where, parts)
+        else:
+            data[k] = _coerce(f"{where}: {key}", v, default)
+
+
 def apply_set(cfg: dict[str, Any], expr: str) -> None:
-    """`plan.targets=[30, 60]` -> cfg['plan']['targets'] = [30, 60] (values parsed as YAML)."""
+    """`plan.targets=[30, 60]` -> cfg['plan']['targets'] = [30, 60] (values parsed as YAML, type-checked)."""
     if "=" not in expr:
         raise S2SError(f"--set needs key=value, got {expr!r}")
     key, raw = expr.split("=", 1)
-    parts = key.strip().split(".")
+    key = key.strip()
+    parts = key.split(".")
+    try:
+        value = yaml.safe_load(raw)
+    except yaml.YAMLError as e:
+        raise S2SError(f"--set {key}: can't parse {raw!r} ({e.__class__.__name__})") from e
+    known, default = _default_at(parts)
+    if not known:
+        log(f"warning: unknown config key {key}{_suggest(parts)}; set anyway")
+    value = _coerce(f"--set {key}", value, default)
     node = cfg
     for p in parts[:-1]:
         node = node.setdefault(p, {})
         if not isinstance(node, dict):
             raise S2SError(f"--set {key}: {p} is not a section")
-    node[parts[-1]] = yaml.safe_load(raw)
+    node[parts[-1]] = value
 
 
 def load_config(paths: list[str | Path] | None = None, sets: list[str] | None = None) -> dict[str, Any]:
@@ -103,9 +198,15 @@ def load_config(paths: list[str | Path] | None = None, sets: list[str] | None = 
         path = Path(p).expanduser()
         if not path.exists():
             raise S2SError(f"config not found: {path}")
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError as e:
+            mark = getattr(e, "problem_mark", None)
+            at = f" line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+            raise S2SError(f"{path.name}:{at} is not valid YAML ({getattr(e, 'problem', None) or e})") from e
         if not isinstance(data, dict):
             raise S2SError(f"{path} must contain a YAML mapping")
+        _check_tree(data, path.name)
         cfg = deep_merge(cfg, data)
     for s in sets or []:
         apply_set(cfg, s)

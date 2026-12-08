@@ -60,7 +60,8 @@ def test_valid_plan_with_trim_and_graphics(cfg: dict) -> None:
     assert cuts and not cuts[0]["_errors"], cuts[0]["_errors"]
     hook = cuts[0]["beats"][0]
     assert hook["text"].endswith("thirty-two drivers")
-    assert {o["type"] for o in cuts[0]["overlays"]} == {"stat", "hook_text"}
+    assert {o["type"] for o in cuts[0]["overlays"]} == {"stat", "hook_text", "lower_third"}
+    assert next(o for o in cuts[0]["overlays"] if o["type"] == "lower_third").get("auto")  # IDs are not optional
 
 
 def test_invented_number_drops_the_graphic_not_the_cut(cfg: dict) -> None:
@@ -70,7 +71,7 @@ def test_invented_number_drops_the_graphic_not_the_cut(cfg: dict) -> None:
         [{"type": "stat", "beat": 0, "value": "15", "label": "drivers short", "sources": ["u003"]}],
     )
     cuts, errs, _ = normalize(plan, ctx)
-    assert not cuts[0]["_errors"] and not cuts[0]["overlays"]
+    assert not cuts[0]["_errors"] and not [o for o in cuts[0]["overlays"] if o["type"] == "stat"]
     assert any("graphic dropped" in e for e in errs)
 
 
@@ -111,4 +112,4 @@ def test_heuristic_plan_is_valid_input_for_normalize(cfg: dict) -> None:
     ctx = _ctx(cfg)
     scores = {u["id"]: 0.5 for u in ctx.units}
     cuts, _, _ = normalize(heuristic_plan(ctx, scores), ctx)
-    assert cuts and all(not c["_errors"] for c in cuts)
+    assert cuts and all(not c["_errors"] for c in cuts), [c["_errors"] for c in cuts]

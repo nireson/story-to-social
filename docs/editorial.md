@@ -6,20 +6,27 @@ Every planned cut goes through two passes before it renders:
 2. **A standards-editor model pass** (optional; `prompts/review.md`) reads each cut as viewers will hear and
    read it, with the original context around every soundbite and the text of every cited source.
 
-Any `block` holds the cut: it still renders, but with a small "Editorial review" tag in the corner, and
-`social_copy.md` marks it "do not post until approved".
+Any `block` holds the cut: it still renders, but with a red "Held · editorial review" band across the top
+and bottom of the frame and a faint diagonal watermark, so a held render can't pass for a final even as a
+cropped screenshot. `social_copy.md` and the review page mark it "do not post until approved".
 
 ## What blocks a cut
 
 - A soundbite that ends right before a negation or qualifier from the same speaker without a full stop
-  (`...the start date is safe` | `unless we miss the hiring target`).
+  (`...the start date is safe` | `unless we miss the hiring target`), or is cut off on one (`...and not`).
+  A sentence that ends on the word (`...on time and not.`) is complete and passes.
 - A soundbite that starts right after a negation or condition (`[not] safe for the March start`).
 - A soundbite that cuts a number in half.
 - Numbers on screen or in VO that don't appear in the sources the planner cited. Rounding within 1.5% is a
   warning, not a block.
 - A title card whose wording drifts from its source: a fact-changing word the source doesn't use
   (*early, every, all, never, banned, cancelled, first, only...*). On other graphics this is a warning.
-- Anything the standards-editor model marks `block` (meaning, fact, attribution, fairness, legal).
+- An estimate shown as a fact: the speaker says "about forty percent", the card says "40%". The card has to
+  keep the qualifier (*about, around, nearly, more than, up to...*) or attribute the figure.
+- Anything the standards-editor model marks `block` (meaning, fact, attribution, fairness, legal), provided
+  the finding quotes the words at issue and those words are in the cut. A block with no matching quote, or
+  one that reads like the model thinking aloud ("Wait, let me re-read..."), is shown as a warning instead.
+  Small local models produce both; this keeps a rambling reviewer from holding a clean cut.
 
 ## Warnings (shown, not blocking)
 
@@ -44,9 +51,15 @@ repair rounds (the errors go back to the model, which returns a corrected plan):
 - soundbites reference transcript units by id, with optional exact `start_at`/`end_at` words;
 - units in one bite are consecutive and from one speaker;
 - every on-screen fact and VO line cites a story sentence or transcript unit, and its numbers appear there;
-- the cut lands within the duration tolerance of its target;
+- the cut lands within the duration tolerance of its target, and the target is one the job asked for (a
+  model that answers `target_s: 54` for a 20-second job is held to 20);
+- the hook is a speaker's answer, never the reporter's question;
+- angles are different stories: a cut that reuses more than 30% of another angle's soundbite time goes back
+  for repair, and over 60% it is dropped if the repair doesn't fix it;
+- every named on-camera speaker gets a name tag on their first bite (added if the plan left it out);
 - no VO in formats that don't use it;
 - the last bite finishes a sentence (it is extended up to 3 s, or trimmed back to a phrase end).
 
-A graphic that fails is dropped rather than failing the cut. If no model cut survives, the rules-only planner
-takes over and the review page says so.
+A graphic that fails is dropped rather than failing the cut. If no model cut survives and the backend was
+named with `--llm`, the run stops with an error (exit code 2) and renders nothing; `--allow-fallback` lets the
+rules-only planner take over instead, and the review page carries a banner saying so.

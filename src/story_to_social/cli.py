@@ -22,16 +22,28 @@ def _common(p: argparse.ArgumentParser) -> None:
         metavar="KEY=VALUE",
         help="override a config value, e.g. --set plan.targets=[30,60]",
     )
-    p.add_argument("--llm", choices=["anthropic", "ollama", "none"], help="text model backend (default: anthropic)")
-    p.add_argument("--model", help="model id/tag for the chosen backend")
+    p.add_argument(
+        "--llm",
+        choices=["anthropic", "ollama", "none"],
+        help="text model backend (default: anthropic if ANTHROPIC_API_KEY is set). Naming one makes it required: "
+        "if it fails the run stops instead of quietly using rules",
+    )
+    p.add_argument("--model", help="model id/tag for the chosen backend, e.g. qwen3.5:9b for ollama")
+    p.add_argument(
+        "--allow-fallback",
+        action="store_true",
+        help="with --llm, fall back to the rules-only planner if the model fails (cuts are marked not air-ready)",
+    )
     p.add_argument("--replay", help="JSON file of canned model replies (offline runs, tests, prompt tuning)")
-    p.add_argument("-q", "--quiet", action="store_true")
+    p.add_argument("-q", "--quiet", action="store_true", help="only print the summary")
 
 
 def _cfg(a: argparse.Namespace, extra_sets: list[str] | None = None) -> dict:
     sets = list(extra_sets or []) + list(a.set)
     if a.llm:
         sets.append(f"llm.provider={a.llm}")
+        if a.llm != "none" and not a.allow_fallback:
+            sets.append("llm.require=true")
     if a.model:
         sets.append(("llm.ollama_model=" if a.llm == "ollama" else "llm.model=") + a.model)
     return load_config(a.config, sets)
@@ -56,7 +68,8 @@ def cmd_demo(a: argparse.Namespace) -> int:
     a.config = [str(inp["brand"]), *a.config]
     if not a.llm and not a.replay:
         a.llm = "anthropic" if os.environ.get("ANTHROPIC_API_KEY") else "none"
-    cfg = _cfg(a, ["render.width=540", "render.preset=veryfast", "plan.angles=2", "plan.targets=[20]"])
+    # full 1080x1920 deliverables; veryfast keeps the demo quick
+    cfg = _cfg(a, ["render.preset=veryfast", "plan.angles=2", "plan.targets=[20]"])
     job = Job(out / "job", cfg, replay=a.replay)
     review = job.run(str(inp["video"]), str(inp["transcript"]), str(inp["story"]))
     _summary(job, review)
@@ -81,7 +94,8 @@ def cmd_recheck(a: argparse.Namespace) -> int:
 def cmd_approve(a: argparse.Namespace) -> int:
     job = Job(a.job, _cfg(a))
     cut = job.approve(a.cut, a.by, a.note or "")
-    print(f"{cut['id']} approved by {a.by}. Re-render it to remove the review tag: s2s render {a.job} --cuts {a.cut}")
+    job.export()
+    print(f"{cut['id']} approved by {a.by}. Re-render it to remove the review band: s2s render {a.job} --cuts {a.cut}")
     return 0
 
 
@@ -99,10 +113,21 @@ def cmd_doctor(a: argparse.Namespace) -> int:
             f"{'ok ' if has else 'note'} anthropic: {cfg['llm']['model']}"
             + ("" if has else " (ANTHROPIC_API_KEY not set: rules-only planning)")
         )
-    elif prov == "ollama":
-        print(f"info ollama: {cfg['llm']['ollama_model']} at {cfg['llm']['ollama_url']}")
-    else:
+    elif prov != "ollama":
         print("info llm: none (rules-only planning)")
+    if prov == "ollama" or shutil.which("ollama"):
+        from .llm import ollama_status
+
+        model, url = cfg["llm"]["ollama_model"], cfg["llm"]["ollama_url"]
+        st, detail = ollama_status(url, model)
+        need = prov == "ollama"
+        if st == "ok":
+            print(f"ok   ollama: {model} at {url} ({detail})")
+        elif st == "missing":
+            print(f"{'MISSING' if need else 'info'} ollama model {model}: run `ollama pull {model}` ({detail})")
+        else:
+            print(f"{'MISSING' if need else 'info'} ollama not reachable at {url} (start it with `ollama serve`)")
+        ok &= st == "ok" or not need
     try:
         import faster_whisper  # type: ignore[import-not-found]  # noqa: F401
 
@@ -113,9 +138,24 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 
 
 def _summary(job: Job, review: Path) -> None:
+    cuts = {c["id"]: c for c in job.cuts()}
     for key, r in sorted((job.meta.get("renders") or {}).items()):
-        print(f"{key}: {r['status']}, editorial {r['editorial']}, QC {r['qc']['status']} -> render/{r['video']}")
+        ed = (cuts.get(key.rsplit("_", 1)[0]) or {}).get("editorial") or {}
+        status = "approved" if ed.get("approved") else ed.get("status", r.get("editorial"))
+        note = " (review band still burned in: re-render)" if ed.get("approved") and r.get("held") else ""
+        print(f"{key}: {r['status']}, editorial {status}{note}, QC {r['qc']['status']} -> render/{r['video']}")
+    if job.meta.get("planner") == "heuristic":
+        print("note: planned by rules only (no model); these cuts are a starting point, not air-ready")
     print(f"review page: {review}")
+
+
+EPILOG = """examples:
+  s2s demo --fresh --replay examples/replay_demo.json      offline demo -> demo-output/job/review.html
+  s2s run --video interview.mp4 --transcript interview.srt --story https://example.com/story --job jobs/bus
+  s2s run ... --llm ollama --model qwen3.5:9b               plan and review with a local model
+  s2s approve jobs/bus a2-20 --by "Night editor" --note "checked the estimate"
+  s2s render jobs/bus --cuts a2-20 --aspects 9x16,1x1
+"""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -123,10 +163,12 @@ def build_parser() -> argparse.ArgumentParser:
         prog="s2s",
         description="Source video + transcript + published story -> "
         "vertical social cuts that lead with what the story left out.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=EPILOG,
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run", help="analyse, plan, check and render a job")
-    p.add_argument("--video", required=True)
+    p.add_argument("--video", required=True, help="source video (any format ffmpeg reads)")
     p.add_argument("--transcript", help="JSON (whisper/WhisperX/Deepgram/AssemblyAI/Rev), SRT, VTT, TXT or DOCX")
     p.add_argument("--story", help="the published story: URL, .html, .md, .txt or .docx")
     p.add_argument("--job", required=True, help="job folder (created if missing)")
@@ -134,25 +176,25 @@ def build_parser() -> argparse.ArgumentParser:
     _common(p)
     p.set_defaults(fn=cmd_run)
     p = sub.add_parser("demo", help="generate synthetic inputs and run the whole pipeline on them")
-    p.add_argument("--out", default="demo-output")
+    p.add_argument("--out", default="demo-output", help="output folder (default: demo-output)")
     p.add_argument("--fresh", action="store_true", help="delete the output folder first")
     _common(p)
     p.set_defaults(fn=cmd_demo)
     p = sub.add_parser("render", help="re-render cuts (after editing cuts/*.json or approving)")
-    p.add_argument("job")
+    p.add_argument("job", help="job folder")
     p.add_argument("--cuts", help="comma-separated cut ids (default: all)")
     p.add_argument("--aspects", help="comma-separated aspects: 9x16,4x5,1x1,16x9")
     _common(p)
     p.set_defaults(fn=cmd_render)
     p = sub.add_parser("recheck", help="re-run the editorial checks on cuts/*.json")
-    p.add_argument("job")
+    p.add_argument("job", help="job folder")
     _common(p)
     p.set_defaults(fn=cmd_recheck)
     p = sub.add_parser("approve", help="clear an editorial hold on one cut")
-    p.add_argument("job")
-    p.add_argument("cut")
-    p.add_argument("--by", required=True)
-    p.add_argument("--note")
+    p.add_argument("job", help="job folder")
+    p.add_argument("cut", help="cut id, e.g. a2-20")
+    p.add_argument("--by", required=True, help="who is approving (recorded with the approval)")
+    p.add_argument("--note", help="why it is OK to publish")
     _common(p)
     p.set_defaults(fn=cmd_approve)
     p = sub.add_parser("doctor", help="check ffmpeg, model backend and optional extras")

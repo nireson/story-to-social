@@ -130,18 +130,44 @@ class OllamaProvider:
 
     name = "ollama"
 
-    def __init__(self, model: str, base_url: str, max_tokens: int = 16000, timeout_s: float = 600):
+    def __init__(
+        self, model: str, base_url: str, max_tokens: int = 16000, timeout_s: float = 600, num_ctx: int = 32768
+    ):
         self.model, self.base_url = model, base_url.rstrip("/")
-        self.max_tokens, self.timeout_s = max_tokens, timeout_s
+        self.max_tokens, self.timeout_s, self.max_ctx = max_tokens, timeout_s, int(num_ctx)
+        self.checked = False
+
+    def preflight(self) -> None:
+        """Fail fast, with the fix, when the server is down or the model isn't pulled."""
+        status, detail = ollama_status(self.base_url, self.model)
+        if status == "unreachable":
+            raise LLMError(f"ollama is not reachable at {self.base_url} ({detail}). Start it with `ollama serve`.")
+        if status == "missing":
+            raise LLMError(f"ollama has no model {self.model!r}. Pull it with `ollama pull {self.model}` ({detail}).")
+        self.checked = True
+
+    def context_for(self, system: str, messages: list[dict[str, str]]) -> int:
+        """Enough context for this prompt plus a full reply (about 3.5 characters a token), rounded up to a
+        power of two: a small prompt doesn't pay for a 32k window."""
+        chars = len(system) + sum(len(m["content"]) for m in messages)
+        need = int(chars / 3.5) + min(self.max_tokens, 8192) + 512
+        ctx = 8192
+        while ctx < need and ctx < self.max_ctx:
+            ctx *= 2
+        return min(ctx, self.max_ctx)
 
     def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
+        if not self.checked:
+            self.preflight()
+        num_ctx = self.context_for(system, messages)
+        log(f"  llm {task}: waiting on {self.model} (local, ctx {num_ctx}); this can take a few minutes")
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, *messages],
             "stream": False,
             "think": False,
             "format": "json",
-            "options": {"num_predict": self.max_tokens, "num_ctx": 32768},
+            "options": {"num_predict": self.max_tokens, "num_ctx": num_ctx},
         }
         req = urllib.request.Request(
             self.base_url + "/api/chat",
@@ -157,6 +183,20 @@ class OllamaProvider:
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise LLMError(f"ollama unreachable at {self.base_url} for {task} ({e}). Is `ollama serve` running?") from e
         return (data.get("message") or {}).get("content") or ""
+
+
+def ollama_status(base_url: str, model: str, timeout: float = 5.0) -> tuple[str, str]:
+    """("ok" | "missing" | "unreachable", detail) from Ollama's /api/tags."""
+    try:
+        with urllib.request.urlopen(base_url.rstrip("/") + "/api/tags", timeout=timeout) as r:
+            tags = json.loads(r.read())
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        return "unreachable", str(getattr(e, "reason", e))
+    names = [m.get("name", "") for m in tags.get("models", [])]
+    want = model if ":" in model else model + ":latest"
+    if model in names or want in names:
+        return "ok", f"{len(names)} models pulled"
+    return "missing", f"pulled: {', '.join(names[:6]) or 'none'}"
 
 
 class ReplayProvider:
@@ -192,11 +232,22 @@ def make_provider(cfg: dict[str, Any], replay: str | None = None) -> Provider | 
         return None
     if prov == "anthropic":
         if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+            if s.get("require"):
+                raise S2SError(
+                    "--llm anthropic needs ANTHROPIC_API_KEY (see .env.example); use --llm ollama for a local model "
+                    "or --llm none for rules only"
+                )
             log("  ANTHROPIC_API_KEY is not set: planning with rules only (set it, or use --llm ollama)")
             return None
         return AnthropicProvider(s["model"], int(s["max_tokens"]), float(s["timeout_s"]))
     if prov == "ollama":
-        return OllamaProvider(s["ollama_model"], s["ollama_url"], int(s["max_tokens"]), float(s["timeout_s"]))
+        return OllamaProvider(
+            s["ollama_model"],
+            s["ollama_url"],
+            int(s["max_tokens"]),
+            float(s["timeout_s"]),
+            int(s.get("num_ctx", 32768)),
+        )
     raise S2SError(f"unknown llm.provider {prov!r} (anthropic | ollama | none)")
 
 
@@ -219,6 +270,14 @@ class LLM:
     @property
     def name(self) -> str:
         return self.provider.name if self.provider else "none"
+
+    @property
+    def label(self) -> str:
+        """Provider and model for the review page ("ollama qwen3.5:9b", "replay")."""
+        if self.provider is None:
+            return "rules only"
+        model = getattr(self.provider, "model", "")
+        return f"{self.provider.name} {model}".strip()
 
     def chat(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
         if self.provider is None:

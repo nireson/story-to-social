@@ -10,7 +10,15 @@ from typing import Any
 from .formats import rules
 from .util import tc
 
-LABEL_TAG = {"new": "NEW", "partial": "PART", "covered": "COV", "quoted": "QUOT", "minor": "-", "n/a": ""}
+LABEL_TAG = {
+    "new": "NEW",
+    "partial": "PART",
+    "covered": "COV",
+    "quoted": "QUOT",
+    "minor": "-",
+    "n/a": "",
+    "question": "Q",
+}
 
 
 def system(name: str) -> str:
@@ -121,6 +129,13 @@ PLAN_SCHEMA: dict[str, Any] = {
 }
 
 
+def _schema_for(targets: list) -> dict[str, Any]:
+    """The example schema with a target_s the job actually asked for (models copy the example)."""
+    sch = json.loads(json.dumps(PLAN_SCHEMA))
+    sch["angles"][0]["cuts"][0]["target_s"] = int(sorted(int(t) for t in targets)[0]) if targets else 30
+    return sch
+
+
 def plan_prompt(
     units: list[dict],
     nov: dict | None,
@@ -147,7 +162,10 @@ def plan_prompt(
             else "- No VO: every word heard comes from the people in the video."
         ),
         f"- Speakers: {speakers_info}",
-        f"- Propose {p['angles']} distinct angles. For EACH angle make one cut per target: {targets}.",
+        f"- Propose {p['angles']} distinct angles. For EACH angle make one cut per target: {targets}. "
+        f"target_s must be exactly one of {sorted(int(t) for t in p['targets'])} (seconds, not words).",
+        "- The hook is a speaker's answer, never the reporter's question. Different angles use different "
+        "soundbites: do not reuse the same units across angles.",
         f"- Duration tolerance: +/-{int(float(p['duration_tolerance']) * 100)}% of target."
         + (f" VO pace: {wps} words/second; max VO line {v['max_line_words']} words." if mode != "soundbite" else ""),
         f"- Mode: {mode}. Hook soundbite max {cfg['edit']['hook_max_s']} s.",
@@ -179,7 +197,7 @@ def plan_prompt(
         + "\n"
         + "\n".join(tx)
         + "\n\nRETURN JSON exactly in this shape (values are examples):\n"
-        + json.dumps(PLAN_SCHEMA, indent=1)
+        + json.dumps(_schema_for(p["targets"]), indent=1)
     )
     return system("plan"), user
 
