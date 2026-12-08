@@ -1,5 +1,5 @@
 {
- "_about": "Hand-written model replies in the shape the planner and reviewer return, so the demo runs offline without an API key. Not a recording of a live model call. The first plan reply cites a unit that does not exist (u099) on purpose, to show the validator sending the plan back for a repair round. The second angle's title card overstates the speaker ('Most riders' for 'about forty percent') on purpose, to show a rule holding the cut; its stat card drops 'about', which the planner puts back in code.",
+ "_about": "Hand-written model replies in the shape the planner and reviewer return, so the demo runs offline without an API key. Not a recording of a live model call. The first plan reply cites a unit that does not exist (u099) on purpose, to show the validator sending the plan back for a repair round. The second angle's title card overstates the speaker ('Most riders' for 'about forty percent') on purpose, to show a rule holding the cut; its stat card drops 'about', which the planner puts back in code. The 'cards' reply answers the card check's one question per card (does it say more than the speaker did?).",
  "adjudicate": {
   "units": [
    {
@@ -320,6 +320,40 @@
       "fix": "End on the forty-percent line, or add a card naming the condition (11 drivers still to hire)."
      }
     ]
+   }
+  ]
+ },
+ "cards": {
+  "cards": [
+   {
+    "id": "c1",
+    "says_more": false,
+    "what": ""
+   },
+   {
+    "id": "c2",
+    "says_more": false,
+    "what": ""
+   },
+   {
+    "id": "c3",
+    "says_more": false,
+    "what": ""
+   },
+   {
+    "id": "c4",
+    "says_more": true,
+    "what": "'Most' goes beyond 'about forty percent'."
+   },
+   {
+    "id": "c5",
+    "says_more": false,
+    "what": ""
+   },
+   {
+    "id": "c6",
+    "says_more": false,
+    "what": ""
    }
   ]
  }

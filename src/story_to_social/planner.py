@@ -10,6 +10,7 @@ A cut (schema s2s-cut/1) is what every later stage consumes:
 from __future__ import annotations
 
 import itertools
+import json
 import re
 
 from .editorial import currency_mismatch, untraced_numbers
@@ -229,6 +230,10 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     uids = [_str(u) for u in uids] if isinstance(uids, list) else []
                     if not uids or any(u not in ctx.by_id for u in uids):
                         cerr.append(f"{bw}: unknown unit id(s) {uids}")
+                        continue
+                    again = [u for u in uids if any(u in x.get("units", []) for x in beats_out)]
+                    if again:  # the same line twice in one cut: keep the first, drop the repeat in code
+                        soft_pre.append(f"{bw}: {again} already play earlier in this cut (repeat dropped)")
                         continue
                     idx = [ctx.index[u] for u in uids]
                     if idx != list(range(idx[0], idx[0] + len(idx))):
@@ -455,8 +460,14 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                     "beats": beats_out,
                     "overlays": ovs,
                     "social": {
-                        "caption": _str(social.get("caption")),
-                        "hashtags": clean_hashtags(tags, ctx.brand, csoft, where),
+                        "caption": clean_caption(
+                            _str(social.get("caption")),
+                            (htags := clean_hashtags(tags, ctx.brand, csoft, where)),
+                            ctx.brand,
+                            csoft,
+                            where,
+                        ),
+                        "hashtags": htags,
                         "title_options": [_str(x) for x in titles],
                         "cover_text": _str(social.get("cover_text")),
                     },
@@ -545,6 +556,33 @@ def clean_hashtags(tags: list, brand: dict, notes: list[str], where: str) -> lis
     if dropped:
         notes.append(f"{where}: hashtags {dropped} are not in brand.hashtags (dropped)")
     return out or list(allowed.values())
+
+
+def clean_caption(caption: str, hashtags: list[str], brand: dict, notes: list[str], where: str) -> str:
+    """Hashtags written into the post text get the same rules as the hashtag list: tags outside
+    brand.hashtags are taken out, and a tag the hashtag list already carries isn't posted twice."""
+    allowed = {str(t).lstrip("#").lower() for t in brand.get("hashtags") or []}
+    listed = {t.lstrip("#").lower() for t in hashtags}
+    seen: set[str] = set()
+    dropped: list[str] = []
+
+    def fix(m: re.Match) -> str:
+        tag = m.group(1)
+        key = tag.lower()
+        if allowed and not brand.get("extra_hashtags") and key not in allowed:
+            dropped.append("#" + tag)
+            return ""
+        if key in listed or key in seen:
+            return ""
+        seen.add(key)
+        return m.group(0)
+
+    out = re.sub(r"(?<![\w&])#(\w+)", fix, caption or "")
+    out = re.sub(r"\s{2,}", " ", out).strip()
+    out = re.sub(r"\s+([.,!?;:])", r"\1", out)
+    if dropped:
+        notes.append(f"{where}: caption hashtags {dropped} are not in brand.hashtags (taken out of the post text)")
+    return out
 
 
 _ID = r"[us]\d{3}"
@@ -654,6 +692,10 @@ DEPENDENT_OPENERS = {
 }
 
 
+# pronouns that need a name or noun said earlier; a hook that opens on one never says who it means
+_REFERRING = {"they", "them", "those", "these", "he", "she", "him", "her", "their", "his"}
+
+
 def dependent_opener(ctx, beats: list[dict], bi: int) -> str | None:
     """Beat `bi` opens on "Yes, but...", "Unless we hire...", "Because..." and the line it depends on is not
     the beat right before it. Returns the problem, naming the missing line."""
@@ -666,15 +708,24 @@ def dependent_opener(ctx, beats: list[dict], bi: int) -> str | None:
     u0 = ctx.units[k0]
     if b.get("w0", u0["w0"]) != u0["w0"]:
         return None  # the bite already starts past the opener
-    toks = [norm_token(t) for t in (b.get("text") or u0["clean"]).split()]
+    raw = (b.get("text") or u0["clean"]).split()
+    toks = [norm_token(t) for t in raw]
     toks = [t for t in toks if t]
-    if not toks or toks[0] not in DEPENDENT_OPENERS:
+    if not toks:
         return None
+    opener = raw[0].strip(",.;:")
+    if toks[0] not in DEPENDENT_OPENERS:
+        # a hook that leans on a pronoun ("Most of them come in on foot") never says who it is about
+        if bi != 0:
+            return None
+        k = next((i for i, t in enumerate(toks[:4]) if t in _REFERRING), None)
+        if k is None or any(w[:1].isupper() for w in raw[1:k]):
+            return None
+        opener = " ".join(x.strip(",.;:") for x in raw[: k + 1])
     prev = beats[bi - 1] if bi > 0 else None
     if prev and prev.get("type") == "sot" and prev.get("units") and ctx.index.get(prev["units"][-1]) == k0 - 1:
         return None
     before = ctx.units[k0 - 1]
-    opener = (b.get("text") or u0["clean"]).split()[0].strip(",.;:")
     if before.get("reporter") and before["clean"].rstrip().endswith("?"):
         q = before["clean"]
         return f'opens on "{opener}", which answers the reporter\'s question "{q}" that the cut leaves out'
@@ -802,6 +853,19 @@ def _overlay_problems(o, beats_out: list[dict], ctx: Ctx, hook_title_ok: bool) -
             srcs = hit[:1]
         else:
             out.append(f"numbers {miss['untraced']} not found in cited sources {srcs}")
+    if not out and t in ("stat", "hook_text", "context", "label", "subject"):
+        from .editorial import card_issues, dropped_approximation
+
+        st = [ctx.source_text(x) or "" for x in srcs]
+        card = {
+            **o,
+            "type": t,
+            "text": _str(o.get("text")),
+            "value": _str(o.get("value")),
+            "label": _str(o.get("label")),
+        }
+        if not dropped_approximation(text, st):  # a dropped "about" is put back in code, not sent for repair
+            out += [p for sev, p, _fix in card_issues(card, st) if sev == "block"]
     if t == "stat" and not out:
         value = _str(o.get("value")).strip()
         if len(value) > 12:
@@ -1048,6 +1112,83 @@ def _duration_hint(ctx: Ctx, beats: list[dict], total: float, target: int) -> st
     )
 
 
+def fill_short_cuts(data: dict, ctx: Ctx) -> dict[str, list[str]]:
+    """After the last repair round, a cut that still runs under its allowed length gets unused NEW lines
+    added in code, in source order, instead of shipping short. Only lines no other cut uses, that stand on
+    their own and that keep the cut inside its allowed range. Changes `data` in place; returns notes by
+    cut id."""
+    if not isinstance(data, dict) or not isinstance(data.get("angles"), list):
+        return {}
+    cuts, _errs, _ = safe_normalize(data, ctx)
+    raw = [c for a in data["angles"] if isinstance(a, dict) for c in (a.get("cuts") or []) if isinstance(c, dict)]
+    if len(raw) != len(cuts):
+        return {}
+    tol = float(ctx.cfg["plan"]["duration_tolerance"])
+    nov = (ctx.nov or {}).get("units", {})
+    idx = getattr(ctx, "index", None) or {u["id"]: i for i, u in enumerate(ctx.units)}
+    # lines in cuts that will ship (a cut that still fails validation is dropped, so its lines are free)
+    used_all = {u for c in cuts if not c["_errors"] for b in c["beats"] if b["type"] == "sot" for u in b["units"]}
+    notes: dict[str, list[str]] = {}
+    for c, rc in zip(cuts, raw, strict=True):
+        tgt = float(c["target_s"])
+        lo, hi = tgt * (1 - tol), tgt * (1 + tol)
+        total = float(c["estimate_s"])
+        other = [e for e in c["_errors"] if "but target is" not in e]  # too short is what this fixes
+        if other or total >= lo or not isinstance(rc.get("beats"), list) or not rc["beats"]:
+            continue
+        mine = {u for b in c["beats"] if b["type"] == "sot" for u in b["units"]}
+        cands = [
+            u
+            for u in ctx.units
+            if u["id"] not in used_all | mine
+            and not u.get("reporter")
+            and u.get("n_content", 0) >= 3
+            and not u.get("timing_uncertain")
+            and (not ctx.story or (nov.get(u["id"]) or {}).get("label") == "new")
+            and not _leans_back(ctx, u)
+        ]
+        trial = json.loads(json.dumps(rc))
+        added: list[str] = []
+        for u in sorted(cands, key=lambda u: idx[u["id"]]):
+            if total >= lo:
+                break
+            d = float(u.get("dur_tight", u["dur"]))
+            if total + d > hi:
+                continue
+            k = idx[u["id"]]
+            beats = trial["beats"]
+            pos = len(beats)
+            for bi in range(1, len(beats)):
+                b = beats[bi]
+                first = (b.get("units") or [None])[0] if isinstance(b, dict) else None
+                if first in idx and idx[first] > k:
+                    pos = bi
+                    break
+            beats.insert(pos, {"type": "sot", "role": "evidence", "units": [u["id"]]})
+            for o in trial.get("overlays") or []:
+                if isinstance(o, dict) and o.get("type") != "hook_text" and _int(o.get("beat", 0), -1) >= pos:
+                    o["beat"] = _int(o["beat"]) + 1
+            added.append(f"{u['id']} ({d:.1f}s)")
+            total += d
+        if not added:
+            continue
+        before = dict(rc)
+        rc.clear()
+        rc.update(trial)
+        new = safe_normalize(data, ctx)[0]
+        nc = next((x for x in new if x["id"] == c["id"]), None)
+        if nc is None or not lo <= nc["estimate_s"] <= hi or len(nc["_errors"]) > len(other):
+            rc.clear()
+            rc.update(before)
+            continue
+        used_all |= {a.split()[0] for a in added}
+        notes[c["id"]] = [
+            f"cut {c['id']}: ran {c['estimate_s']:.0f}s against an allowed {lo:.0f}-{hi:.0f}s after the repair "
+            f"rounds; added unused NEW lines {', '.join(added)} in source order (now {nc['estimate_s']:.0f}s)"
+        ]
+    return notes
+
+
 def safe_normalize(data, ctx):
     try:
         return normalize(data, ctx)
@@ -1110,13 +1251,16 @@ def _make_plan(ctx: Ctx) -> dict:
             data = getattr(e, "data", None)
             fallback_reason = str(e)
         if data is not None:
+            filled = fill_short_cuts(data, ctx)
+            for msg in (m for ms in filled.values() for m in ms):
+                log(f"  {msg}")
             cuts, errs, angles = safe_normalize(data, ctx)
             good = [c for c in cuts if not c["_errors"]]
             if good:
                 dropped = [c["id"] for c in cuts if c["_errors"]]
                 for c in good:
                     c.pop("_errors", None)
-                    notes = (c.pop("_soft", None) or []) + (c.pop("fixes", None) or [])
+                    notes = (c.pop("_soft", None) or []) + (c.pop("fixes", None) or []) + filled.get(c["id"], [])
                     if notes:
                         c["plan_notes"] = notes
                 warn = errs + ([f"dropped invalid cuts {dropped}"] if dropped else [])

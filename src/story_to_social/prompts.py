@@ -209,3 +209,9 @@ def adjudicate_prompt(units: list[dict], story: dict) -> tuple[str, str]:
 
 def review_prompt(cut_texts: list[str]) -> tuple[str, str]:
     return system("review"), "CUTS TO REVIEW\n\n" + "\n\n".join(cut_texts)
+
+
+def cards_prompt(cards: list[tuple[str, str, str]]) -> tuple[str, str]:
+    """cards: (id, card text, the speaker's sentence(s) it cites)."""
+    body = "\n\n".join(f'{cid}\nCARD: "{text}"\nSPEAKER SAID: "{said}"' for cid, text, said in cards)
+    return system("cards"), "CARDS TO CHECK\n\n" + body

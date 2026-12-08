@@ -7,9 +7,20 @@ from __future__ import annotations
 import itertools
 import re
 
-from .prompts import review_prompt
+from .prompts import cards_prompt, review_prompt
 from .speakers import speaker_info
-from .textnorm import NEGATIONS, NUMWORDS, QUALIFIERS, ends_sentence, norm_token, num_match, numbers_in, stem
+from .textnorm import (
+    NEGATIONS,
+    NUMWORDS,
+    QUALIFIERS,
+    STOPWORDS,
+    content_stems,
+    ends_sentence,
+    norm_token,
+    num_match,
+    numbers_in,
+    stem,
+)
 from .util import log, tc, text_fingerprint
 
 COND = {"if", "unless", "whether"}
@@ -286,10 +297,10 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 "block" if ecfg.get("block_on_untraced_numbers", True) else "warn",
                 "fact",
                 o.get("beat"),
-                f"on-screen {o['type']} numbers {m['untraced']} not in cited sources {o.get('sources')}",
+                f"{_card(o)} numbers {m['untraced']} not in cited sources {o.get('sources')}",
             )
         if m["rounded"]:
-            add("warn", "fact", o.get("beat"), f"on-screen {o['type']} rounds {m['rounded']} from its source")
+            add("warn", "fact", o.get("beat"), f"{_card(o)} rounds {m['rounded']} from its source")
         # only when the card is about the negated sentence (shares content words with it)
         card_stems = {stem(norm_token(x)) for x in text.split() if len(norm_token(x)) > 3}
         # judged per clause: "Nobody loses a job, but twelve staff lose shifts" has a negation, but not in the
@@ -307,7 +318,7 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 "warn",
                 "meaning",
                 o.get("beat"),
-                f'on-screen {o["type"]} "{text}" has no negation/qualifier but '
+                f'{_card(o)} "{text}" has no negation/qualifier but '
                 "its source does; check it doesn't flip the meaning",
             )
         if currency_mismatch(text, srcs):
@@ -315,7 +326,7 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 "block",
                 "fact",
                 o.get("beat"),
-                f'on-screen {o["type"]} "{text.strip()}" shows a currency sign, but its source isn\'t about money',
+                f'{_card(o)} "{text.strip()}" shows a currency sign, but its source isn\'t about money',
                 "remove the currency sign",
             )
         approx = dropped_approximation(text, srcs)
@@ -324,17 +335,25 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 "block",
                 "fact",
                 o.get("beat"),
-                f'on-screen {o["type"]} states {approx[0]!r} as exact, but the source says "{approx[1]}" (an estimate)',
+                f'{_card(o)} "{text.strip()}" states {approx[0]!r} as exact, '
+                f'but the source says "{approx[1]}" (an estimate)',
                 f'keep the qualifier on screen ("{approx[1]}") or attribute the figure',
             )
+        if not approx:
+            for sev, prob, fix in card_issues(o, srcs):
+                add(sev, "fact", o.get("beat"), prob, fix)
         drift = qualifier_drift(text, srcs)
         if drift:
             add(
                 "block" if o["type"] == "hook_text" else "warn",
                 "fact",
                 o.get("beat"),
-                f"on-screen {o['type']} says {', '.join(repr(d) for d in drift)} but its sources don't"
-                + (f'; the speaker said "{said_approx}"' if (said_approx := _approx_phrase(srcs)) else "")
+                f'{_card(o)} "{text.strip()}" says {", ".join(repr(d) for d in drift)} but its sources don\'t'
+                + (
+                    f'; the speaker said "{said_approx}"'
+                    if set(drift) & _AMOUNT_DRIFT and (said_approx := _approx_phrase(srcs))
+                    else ""
+                )
                 + "; check the wording doesn't change the facts",
                 "use the source's own words",
             )
@@ -613,6 +632,9 @@ DRIFT_WORDS = {
 }
 
 
+# drift words about how many or how much: only these are answered by quoting the speaker's estimate
+_AMOUNT_DRIFT = {"most", "all", "every", "only", "least", "half", "halved", "double", "doubled", "triple", "twice"}
+
 APPROX = {"about", "around", "roughly", "nearly", "almost", "approximately", "some", "estimated", "maybe", "perhaps"}
 APPROX2 = {("more", "than"), ("less", "than"), ("fewer", "than"), ("up", "to"), ("at", "least"), ("close", "to")}
 
@@ -687,6 +709,220 @@ def qualifier_drift(text: str, sources: list[str]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def _alike(a: str, b: str) -> bool:
+    """Two words with the same root ("saved"/"saves", "hour"/"hourly", "rider"/"riders")."""
+    sa, sb = stem(a), stem(b)
+    if sa == sb:
+        return True
+    n = min(len(sa), len(sb))
+    return n >= 3 and sa[:n] == sb[:n] and abs(len(sa) - len(sb)) <= 3
+
+
+# label words that only name the measure ("3 / total", "$24 / pay"): they make no claim of their own
+_MEASURE_WORDS = {
+    "total", "people", "residents", "cost", "costs", "price", "wage", "wages", "pay", "salary", "rate", "share",
+    "number", "count", "amount", "budget", "figure", "per", "each", "a", "an", "of", "the", "in", "on", "for",
+    "to", "and", "with", "at", "by", "from", "than", "up", "about", "over", "under", "more", "less", "%",
+    "percent", "pct", "hr", "hrs", "min", "mins", "yr", "yrs", "wk", "wks", "mo", "k", "m", "mln", "bn",
+}  # fmt: skip
+
+
+# a label may name the counted group in other words ("riders" for "the people on that route")
+_KIN = [
+    {"people", "person", "residents", "riders", "passengers", "users", "customers", "patients", "students",
+     "workers", "staff", "employees", "families", "households", "voters", "members", "folks", "kids", "children"},
+    {"pay", "wage", "wages", "salary", "dollars", "hourly", "hour"},
+]  # fmt: skip
+
+
+def _kin(a: str, b: str) -> bool:
+    return _alike(a, b) or any(stem(a) in {stem(x) for x in g} and stem(b) in {stem(x) for x in g} for g in _KIN)
+
+
+def _claimish(t: str) -> bool:
+    """A label word that asserts something happened ("saved", "cut", "lost") rather than naming a thing."""
+    return t.endswith(("ed", "ing")) or t in {
+        "cut", "cuts", "lost", "loses", "lose", "gain", "gains", "rise", "rises", "drop", "drops", "fell", "more",
+        "fewer", "extra", "new", "saves", "save", "short", "late", "early", "over", "behind", "waits", "wait",
+    }  # fmt: skip
+
+
+def _number_spans(raw: list[str]) -> list[tuple[int, int, list[float]]]:
+    """(start, end, values) for each run of number tokens in a sentence ("one point one million")."""
+    out, i = [], 0
+    while i < len(raw):
+        if not _is_num_word({"text": raw[i]}) and not numbers_in(raw[i]):
+            i += 1
+            continue
+        j = i
+        while j < len(raw) and (
+            _is_num_word({"text": raw[j]}) or numbers_in(raw[j]) or norm_token(raw[j]) in ("point", "and", "percent")
+        ):
+            j += 1
+        vals = numbers_in(" ".join(raw[i:j]))
+        if vals:
+            out.append((i, j, vals))
+        i = max(j, i + 1)
+    return out
+
+
+def stat_label_drift(value: str, label: str, sources: list[str]) -> tuple[list[str], list[str]]:
+    """A stat card is a number plus what it counts. The speaker said "three days a week" and the card says
+    "3 / days saved": the 3 traces, but "saved" is a claim nobody made. Returns (label words found nowhere
+    in the cited sources, label words in the sources but not next to the number)."""
+    vals = numbers_in(value)
+    words = [norm_token(x) for x in re.split(r"[\s/]+", label)]
+    content = [
+        t for t in words if t and len(t) > 2 and t not in _MEASURE_WORDS and t not in STOPWORDS and not numbers_in(t)
+    ]
+    if not vals or not content:
+        return [], []
+    best: tuple[list[str], list[str]] | None = None
+    for src in sources:
+        for sent in re.split(r"(?<=[.!?;])\s+", src or ""):
+            raw = sent.split()
+            toks = [norm_token(x) for x in raw]
+            for i, j, got in _number_spans(raw):
+                if not any(num_match(v, g, 0.01) for v in vals for g in got):
+                    continue
+                near = toks[max(0, i - 8) : j + 10]
+                # a label word from another sentence ("That saves...") describes a different number
+                absent = [t for t in content if not any(_kin(t, x) for x in toks)]
+                far = [t for t in content if t not in absent and not any(_kin(t, x) for x in near)]
+                if best is None or len(absent) + len(far) < len(best[0]) + len(best[1]):
+                    best = (absent, far)
+    return best or ([], [])
+
+
+# words that set how far a claim reaches: dropping them turns "averages four hours" into "hit four hours"
+SCOPE_STAT = {
+    "average", "averages", "averaged", "median", "typical", "typically", "usually", "often", "sometimes",
+    "mostly", "generally", "most", "many", "some", "several", "partly", "occasionally", "rarely",
+}  # fmt: skip
+_SCOPE_WHEN = re.compile(
+    r"\b(?:on (?:a|an|the) (?:\w+ )?(?:night|day|morning|evening|afternoon|weekend|weekday|shift)s?|"
+    r"(?:at|during) (?:the )?(?:night|peak|rush hour|weekends?)|weekends?|overnight|"
+    r"(?:a|an|per|each) (?:day|week|month|year|night|shift|hour)|"
+    r"(?:last|this|next) (?:year|month|week|spring|summer|fall|winter)|"
+    r"(?:past|near|outside|inside|behind|around) the \w+)\b",
+    re.I,
+)
+_UNIT_SHORT = {"hour": ("hr", "/h"), "week": ("wk", "/w"), "year": ("yr", "/y"), "month": ("mo",), "day": ("/d",)}
+
+
+def _card_clause(text: str, sources: list[str]) -> str | None:
+    """The source clause a card is about: the one sharing the most content words (and numbers) with it."""
+    card = {stem(t) for t in content_stems(text)}
+    nums = numbers_in(text)
+    best, score = None, 0
+    for src in sources:
+        for cl in re.split(r"(?<=[.!?;])\s+|,?\s+(?=(?:but|so|because|which|while|although|though)\b)", src or ""):
+            sc = len(card & set(content_stems(cl))) + 2 * sum(
+                1 for v in nums if any(num_match(v, x, 0.01) for x in numbers_in(cl))
+            )
+            if sc > score:
+                best, score = cl, sc
+    return best if score >= 2 else None
+
+
+def dropped_scope(text: str, sources: list[str]) -> tuple[list[str], list[str], str] | None:
+    """Words in the card's source clause that limit the claim and that the card leaves out. Returns
+    (dropped statistical qualifiers like "averages", dropped when/where scope like "on a weekend night",
+    the clause) or None."""
+    clause = _card_clause(text, sources)
+    if not clause:
+        return None
+    low = fold_lower(text)
+    ctoks = [norm_token(x) for x in text.split()]
+    stat = []
+    for w in clause.split():
+        t = norm_token(w)
+        if t in SCOPE_STAT and not any(_alike(t, c) for c in ctoks) and t not in stat:
+            stat.append(t)
+    when = []
+    for m in _SCOPE_WHEN.finditer(clause):
+        ph = m.group(0)
+        key = norm_token(ph.split()[-1])
+        alts = (key, *_UNIT_SHORT.get(stem(key), ()))
+        if any(a in low for a in alts) or any(_alike(key, c) for c in ctoks if len(c) > 2):
+            continue
+        when.append(ph)
+    if not stat and not when:
+        return None
+    return stat, when, clause
+
+
+def fold_lower(t: str) -> str:
+    return (t or "").lower()
+
+
+def card_issues(o: dict, sources: list[str]) -> list[tuple[str, str, str]]:
+    """Paraphrase checks for one card: (severity, problem, fix). The card may not say more than the line it
+    cites: a stat label must describe what the number counts, and a title may not drop "averages",
+    "most", "on a weekend night" or "past the clinic" from the claim."""
+    out = []
+    if o["type"] == "stat":
+        absent, far = stat_label_drift(str(o.get("value", "")), str(o.get("label", "")), sources)
+        val, lab = str(o.get("value", "")).strip(), str(o.get("label", "")).strip()
+        if absent:
+            out.append(
+                (
+                    # "saved" asserts something; a noun in other words ("buses" for "vehicles") is a note
+                    "block" if any(_claimish(a) for a in absent) else "warn",
+                    f'stat card "{val} / {lab}" says {", ".join(repr(a) for a in absent)}, which the speaker '
+                    f'did not say about this number; it counts something else ("{_around_number(val, sources)}")',
+                    "label the number with the speaker's own words for what it counts",
+                )
+            )
+        elif far:
+            out.append(
+                (
+                    "warn",
+                    f'stat card label "{lab}" uses {", ".join(repr(a) for a in far)} from elsewhere in the line, '
+                    f'not what the number counts ("{_around_number(val, sources)}")',
+                    "check the label describes the number",
+                )
+            )
+        text = f"{val} {lab}"
+    else:
+        text = str(o.get("text", ""))
+    if o["type"] in ("hook_text", "context", "label", "stat", "subject"):
+        hit = dropped_scope(text, sources)
+        if hit:
+            stat, when, clause = hit
+            if stat:
+                out.append(
+                    (
+                        "block",
+                        f'{_card(o)} "{text.strip()}" drops {", ".join(repr(x) for x in stat)} from what '
+                        f'the speaker said ("{clause.strip()}"), so it claims more than the speaker did',
+                        f"keep {stat[0]!r} on the card, or quote the speaker",
+                    )
+                )
+            if when:
+                out.append(
+                    (
+                        # a headline is the biggest claim in the cut: dropping its scope holds it
+                        "block" if o["type"] == "hook_text" else "warn",
+                        f'{_card(o)} "{text.strip()}" leaves out {", ".join(repr(x) for x in when)} '
+                        f'("{clause.strip()}"); check the card isn\'t broader than the claim',
+                        "keep the when/where on the card if it limits the claim",
+                    )
+                )
+    return out
+
+
+def _around_number(value: str, sources: list[str]) -> str:
+    vals = numbers_in(value)
+    for src in sources:
+        for sent in re.split(r"(?<=[.!?;])\s+", src or ""):
+            raw = sent.split()
+            for i, j, got in _number_spans(raw):
+                if any(num_match(v, g, 0.01) for v in vals for g in got):
+                    return " ".join(raw[max(0, i - 3) : j + 4]).strip(",.;:")
+    return value
+
+
 def review_text(cut: dict, ctx) -> str:
     """The cut as an editor would read it, with context around every bite and every cited source."""
     words = ctx.words
@@ -713,6 +949,75 @@ def review_text(cut: dict, ctx) -> str:
         for s in o.get("sources", []):
             lines.append(f'    source {s}: "{ctx.source_text(s)}"')
     return "\n".join(lines)
+
+
+_CARD_NAME = {"hook_text": "title card", "stat": "stat card", "post_caption": "post caption", "subject": "subject card"}
+_CARD_NAME |= {"context": "context card", "label": "label"}
+
+
+def _card(o: dict) -> str:
+    return _CARD_NAME.get(o["type"], o["type"].replace("_", " "))
+
+
+def card_check(cuts: list[dict], ctx) -> dict[str, list[dict]]:
+    """A second, narrow model pass: for each card, "does this card say more than the sentence it cites?"
+    One yes/no per card is a question a small local model answers far more reliably than an open review.
+    A yes is a warning that names the card; the rules decide holds."""
+    items: list[tuple[str, str, dict, str]] = []
+    for c in cuts:
+        for o in c.get("overlays", []):
+            if o["type"] not in ("hook_text", "stat", "context", "label"):
+                continue
+            said = " ".join(ctx.source_text(x) or "" for x in o.get("sources", [])).strip()
+            if not said:
+                continue
+            text = f"{o.get('value', '')} / {o.get('label', '')}" if o["type"] == "stat" else o.get("text", "")
+            items.append((c["id"], text.strip(" /"), o, said))
+        # the post copy goes out under the outlet's name too: check it against everything the cut plays
+        cap = ((c.get("social") or {}).get("caption") or "").strip()
+        said = " ".join(b["text"] for b in c["beats"] if b["type"] == "sot").strip()
+        if cap and said:
+            items.append((c["id"], cap, {"type": "post_caption", "beat": None}, said))
+    if not items:
+        return {}
+    ids = [f"c{i + 1}" for i in range(len(items))]
+
+    def validate(d):
+        if not isinstance(d, dict) or not isinstance(d.get("cards"), list):
+            return ['top level must be {"cards": [...]}']
+        got = {str(x.get("id")) for x in d["cards"] if isinstance(x, dict)}
+        miss = [i for i in ids if i not in got]
+        return [f"answer every card; missing {miss}"] if miss else []
+
+    system, user = cards_prompt([(ids[i], it[1], it[3]) for i, it in enumerate(items)])
+    try:
+        d = ctx.llm.json("cards", system, user, validate=validate)
+    except Exception as e:
+        log(f"  card check unavailable ({str(e)[:120]}); rules only")
+        return {}
+    out: dict[str, list[dict]] = {}
+    for x in d.get("cards", []):
+        if not isinstance(x, dict) or str(x.get("id")) not in ids:
+            continue
+        flag = x.get("says_more")
+        if not (flag is True or str(flag).strip().lower() in ("true", "yes")):
+            continue
+        cid, text, o, said = items[ids.index(str(x["id"]))]
+        what = _shorten(str(x.get("what") or "").strip(), 200)
+        out.setdefault(cid, []).append(
+            {
+                "severity": "warn",
+                "kind": "fact",
+                "beat": o.get("beat"),
+                "problem": f'the {_CARD_NAME.get(o["type"], o["type"])} "{text}" may say more than the speaker did'
+                + (f' ("{_shorten(said, 240)}")' if o["type"] != "post_caption" else " in this cut")
+                + (f": {what}" if what else ""),
+                "fix": "match the card to the speaker's words",
+                "by": "model",
+                "card": text,
+            }
+        )
+    return out
 
 
 def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
@@ -771,6 +1076,8 @@ def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
                     "by": "model",
                 }
                 cut = next((x for x in cuts if x["id"] == c.get("id")), None)
+                if cut and off_target(found, cut):
+                    continue
                 vetted = vet_finding(found, texts.get(c.get("id"), ""), *(_written(cut) if cut else ("", set())))
                 if vetted:
                     out.setdefault(c["id"], []).append(vetted)
@@ -808,6 +1115,36 @@ _OBJECTION = re.compile(
 )
 
 
+_STYLE = re.compile(
+    r"\b(grammatic\w*|awkward\w*|phrasing|wording|word choice|punctuation|capitali[sz]\w*|spelled out|"
+    r"stylistic|style|clunky|flows? (better|poorly)|reads? (oddly|awkwardly)|tone)\b",
+    re.I,
+)
+
+
+def off_target(f: dict, cut: dict) -> bool:
+    """Model findings that can't apply to this cut: about a VO the cut doesn't have, or about style (the
+    review prompt asks for neither). Dropped before they reach the editor."""
+    text = f"{f.get('problem', '')} {f.get('fix', '')}"
+    has_vo = any(b["type"] == "vo" for b in cut.get("beats", []))
+    if not has_vo and re.search(r"\b(VO|voice-?over|narrat\w*)\b", text, re.I):
+        return True
+    return bool(_STYLE.search(text)) and not _FACTY.search(f.get("problem", ""))
+
+
+_FACTY = re.compile(r"\b(overstat\w*|misrepresent\w*|wrong|incorrect|inaccurate|contradict\w*|not (say|said))\b", re.I)
+
+
+def _shorten(t: str, n: int = 300) -> str:
+    """Clip at a sentence (or clause) boundary, never mid-word."""
+    if len(t) <= n:
+        return t
+    cut = max(t.rfind(". ", 0, n), t.rfind("; ", 0, n))
+    if cut > n // 3:
+        return t[: cut + 1]
+    return t[:n].rsplit(" ", 1)[0].rstrip(",;:") + " ..."
+
+
 def vet_finding(f: dict, cut_text: str, written: str | None = None, used: set[str] | None = None) -> dict | None:
     """A model finding holds a cut only when it reads as a finished judgment and quotes the words it is
     about. Small local models sometimes return their reasoning ("Wait, checking the input again...") or
@@ -817,7 +1154,8 @@ def vet_finding(f: dict, cut_text: str, written: str | None = None, used: set[st
     if not problem:
         return None
     if _THINKING.search(problem) or len(problem) > 420:
-        f["problem"] = problem[:300].rstrip() + ("..." if len(problem) > 300 else "")
+        f["full"] = problem if len(problem) > 300 else None
+        f["problem"] = _shorten(problem)
         if f["severity"] == "block":
             f["severity"] = "warn"
             f["note"] = "model reasoning was unclear, so this is a warning, not a hold"
@@ -846,6 +1184,41 @@ def vet_finding(f: dict, cut_text: str, written: str | None = None, used: set[st
     return f
 
 
+def overlap_issues(cuts: list[dict], ctx, soft: float = 0.3) -> dict[str, list[dict]]:
+    """Two angles that share much of their tape are one story told twice: say so on the later cut."""
+    by_id = getattr(ctx, "by_id", None) or {u["id"]: u for u in ctx.units}
+
+    def dur(uid: str) -> float:
+        u = by_id.get(uid) or {}
+        return float(u.get("dur_tight", u.get("dur", 0.0)) or 0.0)
+
+    def units(c: dict) -> set[str]:
+        return {u for b in c["beats"] if b["type"] == "sot" for u in b.get("units", [])}
+
+    out: dict[str, list[dict]] = {}
+    for i, a in enumerate(cuts):
+        for b in cuts[i + 1 :]:
+            if a.get("angle") == b.get("angle"):
+                continue
+            ua, ub = units(a), units(b)
+            shared = ua & ub
+            base = min(sum(map(dur, ua)), sum(map(dur, ub))) or 1.0
+            share = sum(map(dur, shared)) / base
+            if shared and share > soft:
+                out.setdefault(b["id"], []).append(
+                    {
+                        "severity": "warn",
+                        "kind": "overlap",
+                        "beat": None,
+                        "problem": f"{share:.0%} of this cut's soundbite time ({', '.join(sorted(shared))}) is also "
+                        f"in {a['id']}; posted together they repeat the same tape",
+                        "fix": "swap the shared lines for unused ones, or post only one of the two",
+                        "by": "rules",
+                    }
+                )
+    return out
+
+
 def cut_fingerprint(cut: dict) -> str:
     """What an approval vouches for: every word on air and on screen, and where it comes from."""
     beats = [{k: b.get(k) for k in ("type", "w0", "w1", "text", "sources", "speaker")} for b in cut.get("beats", [])]
@@ -862,8 +1235,17 @@ def review_cuts(cuts: list[dict], ctx) -> None:
     model = {}
     if ctx.cfg["editorial"].get("llm_review", True) and ctx.llm is not None and ctx.llm.available:
         model = llm_review(cuts, ctx)
+        for cid, found in card_check(cuts, ctx).items():
+            model.setdefault(cid, []).extend(found)
+    overlap = overlap_issues(cuts, ctx)
     for c in cuts:
-        issues = rule_issues(c, ctx) + model.get(c["id"], [])
+        rules = rule_issues(c, ctx)
+        # the card check agreeing with a rule that already names the card adds nothing
+        extra = [
+            m for m in model.get(c["id"], []) if not (m.get("card") and any(m["card"] in r["problem"] for r in rules))
+        ]
+        issues = rules + overlap.get(c["id"], []) + extra
+        issues.sort(key=lambda i: {"block": 0, "warn": 1}.get(i["severity"], 2))  # stable: rules before model
         sev = {i["severity"] for i in issues}
         prev = c.get("editorial") or {}
         still = bool(prev.get("approved")) and prev.get("approved_fp") == cut_fingerprint(c)
