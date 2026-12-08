@@ -19,8 +19,10 @@ It is deliberately small. Before importing it:
 - Replace `YOUR_DRIVE_INBOX_FOLDER_ID` and `YOUR_DRIVE_OUTPUT_FOLDER_ID` in the CONFIG node.
 - Set the `S2S_NOTIFY_TO` environment variable for n8n (the address that gets the email).
 - Attach your own Google Drive and Gmail credentials to the Drive and Gmail nodes. The file ships with none.
-- n8n must run on a host where `s2s` and `ffmpeg` are installed (the Execute Command node calls them), and
-  `ANTHROPIC_API_KEY` must be set in that environment if you want model planning.
+- n8n must run on a host where `s2s` and `ffmpeg` are installed (the Execute Command node calls them). For
+  model planning, either set `ANTHROPIC_API_KEY` in that environment or add `--llm ollama --model qwen3.5:9b`
+  to the command and run Ollama on the same host. The workflow file is a template: the tests and CI
+  don't exercise it.
 - The file names `video.mp4`, `transcript.srt` and `story.txt` in the Execute Command node are placeholders;
   adapt them to how your team names inbox files, or add a Code node that picks the files by extension.
 
@@ -40,5 +42,5 @@ Any scheduler that can run a shell command works. A cron entry that processes a 
               --story inbox/story.txt --job jobs/$(date +\%Y\%m\%d-\%H\%M) -q
 ```
 
-On macOS, a launchd agent with `StartInterval` does the same; on Linux, a systemd timer. Keep the API key in
+On macOS, a launchd agent with `StartInterval` does the same; on Linux, a systemd timer. Keep any API key in
 the scheduler's environment, not in the command line.

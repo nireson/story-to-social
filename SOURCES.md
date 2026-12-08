@@ -75,5 +75,6 @@ an input.
 
 ## Synthetic demo
 
-`s2s demo` draws its own footage and voices a fictional interview with macOS `say`. The people, outlet and
-story in it are invented; nothing in it is a real source.
+`s2s demo` draws its own footage and plays a tone for each word of a fictional interview. The people,
+outlet and story in it are invented; nothing in it is a real source. Some older timed runs in
+docs/results.md used fictional interviews voiced with macOS `say`; those inputs aren't committed.
