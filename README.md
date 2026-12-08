@@ -125,18 +125,24 @@ These are runs on the synthetic demo only. I haven't yet run it on real public f
 
 | Run | Time end to end | What came out |
 | --- | --- | --- |
-| Offline demo (`--replay`, rules + replayed replies) | about 15 s on an M-series Mac | 2 cuts at 1080x1920, -14.0 LUFS; 1 ready, 1 held by the estimate-as-fact rule |
-| Local model, `--llm ollama --model qwen3.5:9b` | 2 min 57 s and 3 min 6 s in two runs | 2 cuts each time, after 2 repair rounds; plan calls took 19 to 103 s each |
+| Offline demo (`--replay`, rules + replayed replies) | 15 to 25 s on an M-series Mac | 2 cuts at 1080x1920, -14.0 LUFS; 1 ready, 1 held by the estimate-as-fact rule |
+| Local model, `--llm ollama --model qwen3.5:9b`, three runs back to back | 1 min 43 s, 1 min 8 s, 1 min 15 s | 2 cuts every run, each after 2 repair rounds. Run 1: 1 held, 1 with notes. Run 2: 1 held, 1 with notes. Run 3: both held |
 | Rules only (`--llm none`) | about 15 s | usable starting points, flagged as not air-ready |
 
-What the local model got right and wrong is the useful part. In the second qwen3.5:9b run it led one cut with
-the driver shortage and kept the "unless we hire them by February" caveat in, which is the edit I'd want. It
-also wrote "40%" for "about forty percent" (held by the rules) and put "$8 weeks" on a stat card. In the first
-run it opened a cut on "Honestly, no, not yet.", an answer that means nothing without the question. The last
-two became checks after I saw them: a hook can't be a bare reply to the reporter, and a currency sign can't
-appear on a figure whose source isn't money. A 9B model plans worse than Claude would, so treat its cuts as
-drafts that the checks keep honest. I have not measured the Claude path on this demo because I ran these
-without an API key.
+Those qwen times were on a Mac shared with other jobs, after this round of fixes. Before them, a run of the same
+command took 7 min 37 s and kept only one cut: the model cited two units that weren't next to each other, or
+a trim phrase from the wrong line, and the repair rounds never fixed it. The planner now repairs those slips
+itself (splitting the beat, or playing the whole line) and tells the model in the repair round.
+
+What the local model got right and wrong is the useful part. In all three runs it led one cut with the driver
+shortage, which is the edit I'd want, and in two it built the other cut around the forty percent of riders
+without a car, which the story didn't have. It also kept writing exact figures for the speaker's estimates
+("60 applications" for "about sixty", "40% have no car" for "about forty percent"). Those cuts were held, which
+is why most of the holds above exist. In one run it used a line the story had already quoted and put "Car-free
+riders win" on screen; the rules flagged the first and the model review held the second. Earlier runs opened a
+cut on "Honestly, no, not yet." and put "$8 weeks" on a stat card; both are now checks. A 9B model plans worse
+than Claude would, so treat its cuts as drafts that the checks keep honest. I have not measured the Claude path
+on this demo because I ran these without an API key.
 
 ## How it works
 

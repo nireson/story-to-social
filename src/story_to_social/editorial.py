@@ -445,8 +445,11 @@ def order_issues(cut: dict, ctx) -> list[tuple]:
                 for t in (norm_token(x) for x in pu["clean"].split())
                 if t and t not in _REPLYISH and not t.endswith("n't")
             ]
+            toks = {norm_token(x) for x in pu["clean"].split()}
+            replied = bool(toks & {"yes", "no", "yeah", "nope", "not", "only", "mostly", "partly"})
             if (
                 scope
+                and replied
                 and pu["id"] not in used
                 and not pu.get("reporter")
                 and pu.get("speaker") == u0.get("speaker")
