@@ -154,10 +154,12 @@ def test_reframe_slide_is_capped_to_a_share_of_the_frame() -> None:
 
 
 def test_graphics_lines_are_balanced_and_keep_figures_whole() -> None:
-    f = font(76)
-    lines = wrap("Riverton council approves $4.2 million plan for more frequent buses", f, 1500, 4)
+    f = font(76)  # widths are measured, so the test holds for whichever fallback font is installed
+    head = "Riverton council approves $4.2 million plan for more frequent buses"
+    lines = wrap(head, f, f.getlength(head) * 0.6, 4)
     assert len(lines) == 2 and not any(line.endswith("$4.2") for line in lines)
-    assert wrap("Still short 11 of 32 drivers", f, 776, 3) == ["Still short", "11 of 32 drivers"]
+    title = "Still short 11 of 32 drivers"
+    assert wrap(title, f, f.getlength(title) * 0.7, 3) == ["Still short", "11 of 32 drivers"]
 
 
 def _words(text: str) -> list[dict]:
