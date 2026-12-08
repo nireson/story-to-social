@@ -269,7 +269,10 @@ def cues(words: list[dict], cfg: dict, total: float) -> list[dict]:
         t0 = ch[0]["t0"]
         nxt = chunks[k + 1][0]["t0"] if k + 1 < len(chunks) else total
         t1 = min(nxt, max(ch[-1]["t1"] + 0.6, t0 + 0.8), total)
-        out.append({"t0": round(t0, 3), "t1": round(t1, 3), "text": text})
+        cue = {"t0": round(t0, 3), "t1": round(t1, 3), "text": text}
+        if len(text.split()) == len(ch):  # word timings line up with the text: allow per-word highlight
+            cue["words"] = [round(w["t0"], 3) for w in ch]
+        out.append(cue)
     return out
 
 

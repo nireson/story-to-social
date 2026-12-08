@@ -117,11 +117,12 @@ def _loudness(path: Path, target: float, tp: float) -> dict[str, float] | None:
     return vals
 
 
-def _overlay_graph(n_inputs: list[tuple[float, float]], audio: str) -> str:
+def _overlay_graph(n_inputs: list[tuple[float, float, int, int]], audio: str) -> str:
     chain, last = [], "0:v"
-    for k, (t0, t1) in enumerate(n_inputs, start=1):
+    for k, (t0, t1, x, y) in enumerate(n_inputs, start=1):
         out = f"v{k}"
-        chain.append(f"[{last}][{k}:v]overlay=0:0:enable='between(t,{t0:.3f},{t1:.3f})'[{out}]")
+        # half-open window so back-to-back layers (per-word caption highlights) never draw on the same frame
+        chain.append(f"[{last}][{k}:v]overlay={x}:{y}:enable='gte(t,{t0:.3f})*lt(t,{t1:.3f})'[{out}]")
         last = out
     chain.append(f"[{last}]format=yuv420p[vout]")
     chain.append(f"[0:a]{audio}[aout]")
@@ -153,7 +154,7 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
         ffmpeg("-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined))
         # 3. graphics + captions as PNG overlays
         total = edl["duration"]
-        layers: list[tuple[Path, float, float]] = []
+        layers: list[tuple[Path, float, float, int, int]] = []
         accent = cfg["brand"].get("accent", "#E4572E")
         font_path = str(r.get("font") or "")
         for i, ov in enumerate(edl["overlays"]):
@@ -164,15 +165,31 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
                     continue
                 ov.update(name=info["name"], title=info.get("title", ""))
             png = overlay_png(ov, W, H, work / f"ov_{i:02d}.png", accent, font_path)
-            layers.append((png, ov["t0"], ov["t1"]))
+            layers.append((png, ov["t0"], ov["t1"], 0, 0))
         cue_list = cap.cues(edl["words"], cfg, total)
         if cfg["captions"].get("enabled", True):
+            hl = cfg["captions"].get("highlight", True)
+            hl_col = str(cfg["captions"].get("highlight_color") or accent)
             for i, c in enumerate(cue_list):
-                layers.append((caption_png(c["text"], W, H, work / f"cap_{i:03d}.png", font_path), c["t0"], c["t1"]))
+                starts = c.get("words") if hl else None
+                if not starts:
+                    png, x, y = caption_png(c["text"], W, H, work / f"cap_{i:03d}.png", font_path)
+                    layers.append((png, c["t0"], c["t1"], x, y))
+                    continue
+                # one image per spoken word, each held until the next word starts
+                for k, ws in enumerate(starts):
+                    a = c["t0"] if k == 0 else ws
+                    b = starts[k + 1] if k + 1 < len(starts) else c["t1"]
+                    if b - a < 0.02:
+                        continue
+                    png, x, y = caption_png(
+                        c["text"], W, H, work / f"cap_{i:03d}_{k:02d}.png", font_path, highlight=k, accent=hl_col
+                    )
+                    layers.append((png, a, b, x, y))
         if held:
-            layers.append((tag_png("Editorial review", W, H, work / "tag_review.png"), 0.0, total))
+            layers.append((tag_png("Held \u00b7 editorial review", W, H, work / "tag_review.png"), 0.0, total, 0, 0))
         if edl.get("scratch"):
-            layers.append((tag_png("Scratch VO", W, H, work / "tag_scratch.png", "#B8860B"), 0.0, total))
+            layers.append((tag_png("Scratch VO", W, H, work / "tag_scratch.png", "#B8860B"), 0.0, total, 0, 0))
         # 4. loudness (two-pass) + final encode
         target, tp = float(r["loudness_lufs"]), float(r["true_peak_db"])
         m = _loudness(joined, target, tp)
@@ -186,9 +203,9 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
             audio = "aresample=48000"
         video = out_dir / f"{stem}.mp4"
         inputs: list[str] = ["-i", str(joined)]
-        for png, _, _ in layers:
+        for png, *_ in layers:
             inputs += ["-i", str(png)]
-        graph = _overlay_graph([(a, b) for _, a, b in layers], audio)
+        graph = _overlay_graph([(a, b, x, y) for _, a, b, x, y in layers], audio)
         ffmpeg(
             *inputs,
             "-filter_complex",
