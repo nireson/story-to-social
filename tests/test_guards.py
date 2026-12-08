@@ -9,7 +9,7 @@ import pytest
 from conftest import words_from
 from story_to_social.cli import main
 from story_to_social.config import load_config
-from story_to_social.editorial import dropped_approximation, vet_finding
+from story_to_social.editorial import currency_mismatch, dropped_approximation, vet_finding
 from story_to_social.planner import Ctx, normalize
 from story_to_social.timeline import build_edl
 from story_to_social.units import build_units, mark_words
@@ -75,6 +75,8 @@ def test_estimate_shown_as_fact_is_caught() -> None:
     assert dropped_approximation("40% of riders have no car", src) == ("40%", "About forty percent")
     assert dropped_approximation("About 40% have no car", src) is None
     assert dropped_approximation("8 weeks to train", ["It takes eight weeks to train a driver."]) is None
+    assert currency_mismatch("$8 weeks training time", ["It takes eight weeks to train a driver."])
+    assert not currency_mismatch("$24 an hour", ["We raised starting pay to twenty-four dollars an hour."])
 
 
 def test_sentence_final_not_is_not_a_cut_off_negation(cfg: dict) -> None:
@@ -151,3 +153,10 @@ def test_explicit_backend_that_is_down_stops_the_run(demo_inputs: dict[str, Path
     assert main(args) == 2
     assert main([*args, "--allow-fallback"]) == 0
     assert "Planned by rules only" in (tmp_path / "job" / "review.html").read_text()
+
+
+def test_a_bare_reply_cannot_open_a_cut(cfg: dict) -> None:
+    ctx = _ctx(cfg, [15])  # u002 "Honestly, no, not yet." answers u001 "Is the March start date safe?"
+    beats = [{"type": "sot", "role": "hook", "units": ["u002"]}, {"type": "sot", "role": "payoff", "units": ["u003"]}]
+    cuts, _, _ = normalize({"angles": [_cut(15, beats)]}, ctx)
+    assert any("only answers the reporter's question" in e for e in cuts[0]["_errors"])

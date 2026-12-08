@@ -285,6 +285,14 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 f'on-screen {o["type"]} "{text}" has no negation/qualifier but '
                 "its source does; check it doesn't flip the meaning",
             )
+        if currency_mismatch(text, srcs):
+            add(
+                "block",
+                "fact",
+                o.get("beat"),
+                f'on-screen {o["type"]} "{text.strip()}" shows a currency sign, but its source isn\'t about money',
+                "remove the currency sign",
+            )
         approx = dropped_approximation(text, srcs)
         if approx and o["type"] in ("stat", "hook_text", "context", "label"):
             add(
@@ -304,6 +312,12 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                 "check the wording doesn't change the facts",
                 "use the source's own words",
             )
+    if cut["beats"] and getattr(ctx, "index", None) is not None:
+        from .planner import bare_answer
+
+        bare = bare_answer(ctx, cut["beats"][0])
+        if bare:
+            add("block", "meaning", 0, bare, "open on a line that states the fact, or put the question on screen")
     if ctx.story and cut["beats"] and cut["beats"][0]["type"] == "sot":
         lab = ((ctx.nov or {}).get("units", {}).get(cut["beats"][0]["units"][0]) or {}).get("label")
         if lab in ("covered", "quoted"):
@@ -377,6 +391,14 @@ def _approx_before(toks: list[str], i: int) -> str | None:
     if i >= 2 and (toks[i - 2], toks[i - 1]) in APPROX2:
         return f"{toks[i - 2]} {toks[i - 1]}"
     return None
+
+
+_MONEY = re.compile(r"[$€£¥]|\b(dollars?|cents?|euros?|pounds? sterling|bucks)\b", re.I)
+
+
+def currency_mismatch(text: str, sources: list[str]) -> bool:
+    """On-screen money sign on a figure no cited source gives as money ("$8 weeks")."""
+    return bool(re.search(r"[$€£¥]", text)) and not any(_MONEY.search(s or "") for s in sources)
 
 
 def dropped_approximation(text: str, sources: list[str]) -> tuple[str, str] | None:

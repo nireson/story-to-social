@@ -12,7 +12,7 @@ from __future__ import annotations
 import itertools
 import re
 
-from .editorial import untraced_numbers
+from .editorial import currency_mismatch, untraced_numbers
 from .formats import rules as format_rules
 from .llm import LLM, LLMError
 from .prompts import plan_prompt
@@ -332,6 +332,9 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
                 )
             if beats_out[0]["role"] != "hook":
                 cerr.append(f"{where}: the first beat must have role 'hook'")
+            bare = bare_answer(ctx, beats_out[0]) if beats_out[0]["type"] == "sot" else None
+            if bare:
+                cerr.append(f"{where}: {bare}; open on a line that states the fact itself")
             if beats_out[0]["type"] == "sot" and any(ctx.by_id[u].get("reporter") for u in beats_out[0]["units"]):
                 cerr.append(
                     f"{where}: the hook is the reporter's question ({beats_out[0]['units'][0]}); open on the "
@@ -413,6 +416,26 @@ def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
             )
     errs += _overlap_issues(cuts, ctx)
     return cuts, errs, angles_out
+
+
+_REPLY = {"yes", "no", "yeah", "yep", "nope", "honestly", "absolutely", "definitely", "sure", "not", "right"}
+
+
+def bare_answer(ctx, beat: dict) -> str | None:
+    """A hook that is only a reply ("Honestly, no, not yet.") means nothing without the question before it."""
+    if beat.get("type") != "sot" or not beat.get("units"):
+        return None
+    u = ctx.by_id.get(beat["units"][0])
+    k = ctx.index.get(beat["units"][0])
+    if not u or k is None or k == 0:
+        return None
+    prev = ctx.units[k - 1]
+    if not prev.get("reporter") or not prev["clean"].rstrip().endswith("?"):
+        return None
+    toks = [norm_token(t) for t in beat.get("text", u["clean"]).split() if norm_token(t)]
+    if len(toks) <= 6 and ((toks[:1] and toks[0] in _REPLY) or u.get("n_content", 9) < 3):
+        return f'the hook "{beat.get("text", u["clean"])}" only answers the reporter\'s question ({prev["id"]})'
+    return None
 
 
 def _overlap_issues(cuts: list[dict], ctx: Ctx, soft: float = 0.3, hard: float = 0.6) -> list[str]:
@@ -511,6 +534,8 @@ def _overlay_problems(o, beats_out: list[dict], ctx: Ctx, hook_title_ok: bool) -
     bad = [x for x in srcs if ctx.source_text(x) is None]
     if bad:
         out.append(f"unknown sources {bad}")
+    if srcs and not bad and currency_mismatch(text, [ctx.source_text(x) or "" for x in srcs]):
+        out.append(f"{text.strip()!r} has a currency sign but its source isn't money")
     miss = untraced_numbers(text, [ctx.source_text(x) or "" for x in srcs])
     if miss["untraced"]:
         # models often cite the unit next to the right one: look in this cut's soundbites and their neighbours
