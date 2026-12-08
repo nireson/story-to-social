@@ -16,7 +16,7 @@
     {
      "id": "a1",
      "title": "The start date depends on hiring",
-     "why": "The story says service starts in March; it doesn't say the agency is 11 drivers short (u009, u010 NEW).",
+     "why": "The story says service starts in March. It doesn't say the agency is still 11 drivers short, or that the date slips if they aren't hired by February (u009, u010 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -40,14 +40,14 @@
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u012"
+          "u011"
          ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u013"
+          "u012"
          ]
         }
        ],
@@ -66,7 +66,7 @@
         },
         {
          "type": "stat",
-         "beat": 2,
+         "beat": 3,
          "value": "8 weeks",
          "label": "to train a driver",
          "sources": [
@@ -75,7 +75,7 @@
         }
        ],
        "social": {
-        "caption": "Riverton's bigger bus plan has a catch: it needs 11 more drivers by February.",
+        "caption": "Riverton's bigger bus plan has a catch: it needs 11 more drivers by February, and training takes 8 weeks.",
         "hashtags": [
          "#Riverton",
          "#Transit"
@@ -90,7 +90,7 @@
     {
      "id": "a2",
      "title": "Who rides Route 9",
-     "why": "Frequency numbers and who depends on the route are not in the story (u004, u005 NEW).",
+     "why": "The story quotes the new frequency. It doesn't say who depends on the route: about forty percent of riders don't have a car (u005 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -100,7 +100,7 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u004"
+          "u013"
          ]
         },
         {
@@ -114,9 +114,9 @@
        "overlays": [
         {
          "type": "hook_text",
-         "text": "A bus every 12 minutes",
+         "text": "Who the new buses are for",
          "sources": [
-          "u004"
+          "u005"
          ]
         },
         {
@@ -130,7 +130,7 @@
         }
        ],
        "social": {
-        "caption": "Every 12 minutes instead of every 30.",
+        "caption": "For many Route 9 riders, the bus is how they get to work.",
         "hashtags": [
          "#Riverton"
         ],
@@ -148,7 +148,7 @@
     {
      "id": "a1",
      "title": "The start date depends on hiring",
-     "why": "The story says service starts in March; it doesn't say the agency is 11 drivers short (u009, u010 NEW).",
+     "why": "The story says service starts in March. It doesn't say the agency is still 11 drivers short, or that the date slips if they aren't hired by February (u009, u010 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -172,14 +172,14 @@
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u012"
+          "u011"
          ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u013"
+          "u012"
          ]
         }
        ],
@@ -198,7 +198,7 @@
         },
         {
          "type": "stat",
-         "beat": 2,
+         "beat": 3,
          "value": "8 weeks",
          "label": "to train a driver",
          "sources": [
@@ -207,7 +207,7 @@
         }
        ],
        "social": {
-        "caption": "Riverton's bigger bus plan has a catch: it needs 11 more drivers by February.",
+        "caption": "Riverton's bigger bus plan has a catch: it needs 11 more drivers by February, and training takes 8 weeks.",
         "hashtags": [
          "#Riverton",
          "#Transit"
@@ -222,7 +222,7 @@
     {
      "id": "a2",
      "title": "Who rides Route 9",
-     "why": "Frequency numbers and who depends on the route are not in the story (u004, u005 NEW).",
+     "why": "The story quotes the new frequency. It doesn't say who depends on the route: about forty percent of riders don't have a car (u005 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -232,7 +232,7 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u004"
+          "u013"
          ]
         },
         {
@@ -246,9 +246,9 @@
        "overlays": [
         {
          "type": "hook_text",
-         "text": "A bus every 12 minutes",
+         "text": "Who the new buses are for",
          "sources": [
-          "u004"
+          "u005"
          ]
         },
         {
@@ -262,7 +262,7 @@
         }
        ],
        "social": {
-        "caption": "Every 12 minutes instead of every 30.",
+        "caption": "For many Route 9 riders, the bus is how they get to work.",
         "hashtags": [
          "#Riverton"
         ],
@@ -289,9 +289,9 @@
       "severity": "warn",
       "kind": "meaning",
       "beat": 0,
-      "quote": "Under this plan it comes every twelve minutes",
-      "problem": "The hook opens on 'it' without naming the Route 9 bus, so a viewer who missed the title card can't tell what comes every 12 minutes.",
-      "fix": "Keep the title card up through the first bite, or open on u003 ('Right now the Route 9 bus comes every thirty minutes')."
+      "quote": "If it works",
+      "problem": "The hook opens on 'If it works' but this cut never says what might not work (the driver shortage is in the other cut), so the condition hangs.",
+      "fix": "Open on the forty-percent line instead, or add a card naming the condition (11 drivers still to hire)."
      }
     ]
    }

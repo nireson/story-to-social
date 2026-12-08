@@ -6,8 +6,9 @@ labelled as synthetic; the "speech" is a tone per word, pitched by speaker, so c
 loudness can be checked by eye and ear. The transcript carries the words and timings, exactly as a real
 word-timed transcript would.
 
-The story covers the council vote. The interview has what the story left out: the driver shortage that
-could delay the start date, and who depends on the route. That gap is what the cuts should lead with.
+The story covers the council vote and quotes two of the director's lines about frequency. The interview has
+what the story left out: the driver shortage that could delay the start date, and who depends on the route.
+That gap is what the cuts should lead with, and the lines the story already quoted are what they skip.
 """
 
 from __future__ import annotations
@@ -48,10 +49,11 @@ By Staff Reporter
 The Riverton City Council voted 6-1 on Tuesday to approve a $4.2 million plan to expand bus service on the
 Route 9 corridor, the city's busiest transit line.
 
-The plan, proposed by Riverton Transit, adds buses and extends evening hours on the route, which connects
-the east side to downtown and the regional hospital. Service under the new schedule is set to begin in March.
+"The biggest change is frequency," said Dana Reyes, director of Riverton Transit. Buses on Route 9 now come
+every thirty minutes. "Under this plan it comes every twelve minutes, all day," Reyes said.
 
-"This is a good day for riders," Dana Reyes, director of Riverton Transit, said after the vote.
+The plan also extends evening hours on the route, which connects the east side to downtown and the regional
+hospital. Service under the new schedule is set to begin in March.
 
 The money comes from the city's share of a state transit grant and does not require a fare increase.
 The lone vote against the plan came from a council member who said the city should first study demand on
@@ -66,6 +68,7 @@ brand:
   speakers:
     DANA: {name: "Dana Reyes", title: "Director, Riverton Transit"}
     REPORTER: {name: "Staff Reporter", title: "Riverton Ledger", is_reporter: true}
+  site: "rivertonledger.example"
   hashtags: ["#Riverton", "#Transit"]
 """
 

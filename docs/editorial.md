@@ -7,7 +7,7 @@ Every planned cut goes through two passes before it renders:
    read it, with the original context around every soundbite and the text of every cited source.
 
 Any `block` holds the cut: it still renders, but with a red "Held · editorial review" band across the top
-and bottom of the frame and a faint diagonal watermark, so a held render can't pass for a final even as a
+and bottom of the frame and a diagonal watermark across the picture, so a held render can't pass for a final even as a
 cropped screenshot. `social_copy.md` and the review page mark it "do not post until approved".
 
 ## What blocks a cut
@@ -26,13 +26,27 @@ cropped screenshot. `social_copy.md` and the review page mark it "do not post un
 - Anything the standards-editor model marks `block` (meaning, fact, attribution, fairness, legal), provided
   the finding quotes the words at issue and those words are in the cut. A block with no matching quote, or
   one that reads like the model thinking aloud ("Wait, let me re-read..."), is shown as a warning instead.
-  Small local models produce both; this keeps a rambling reviewer from holding a clean cut.
+  Small local models produce both; this keeps a rambling reviewer from holding a clean cut. A quoted block also
+  has to point at something the tool wrote (a card, VO, post copy) or name a line the cut leaves out; a
+  speaker's own complete words quoted back are a warning.
+- A reporter's question that plays after its own answer.
 
 ## Warnings (shown, not blocking)
 
 Mid-sentence starts or ends, bites played out of the order they were said, the speaker's next sentence
 starting with *but/however/unless*, the hook already being in the published story, reporter-voiced
-soundbites, and the model review not running.
+soundbites, and the model review not running. Also:
+
+- a bite that opens on *But/So/And/That/It* when the line it leans on isn't in the cut;
+- a short answer right before a bite ("In kindergarten, yes.") that may set its scope and was left out;
+- a line the story already quotes, used in the body of a cut;
+- a cut whose length falls outside the allowed range for its target;
+- a named speaker whose name tag found no slot on screen (added after render);
+- post copy and title options with numbers that aren't in the cut or the story, or with *doubles/triples/
+  halves*, which usually means arithmetic the source didn't do.
+
+Hashtags in post copy are deduplicated and kept to `brand.hashtags` unless `brand.extra_hashtags` is set, so
+a model can't add an editorial tag like *#TransitCrisis*.
 
 ## Handling a hold
 

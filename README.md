@@ -1,13 +1,19 @@
 # story-to-social
 
+![CI](https://github.com/nireson/story-to-social/actions/workflows/ci.yml/badge.svg)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 Turns a source video, its transcript and the story the newsroom already published into finished vertical
 social cuts that lead with what the story left out.
 
 <p align="center">
-  <img src="docs/demo.gif" width="300" alt="A rendered 9:16 cut: title card, speaker name tag, word-by-word captions and a stat card over synthetic interview footage">
+  <img src="docs/demo.gif" width="300" alt="A rendered 9:16 cut: title card, speaker name tag, word-by-word captions, then the end card pointing back to the story">
 </p>
+<p align="center"><sub>A 20 s cut the tool planned, checked and rendered from the synthetic demo. The story it
+started from never mentions the driver shortage.</sub></p>
 
-![Four frames from the demo cuts: the title card, the speaker's name tag, a stat card, and a cut held for editorial review with a red band](docs/frames.png)
+![Five frames from the demo cuts: the title card, the speaker's name tag, a stat card, the end card, and a cut held for editorial review with a red band and watermark](docs/frames.png)
 
 All demo footage is drawn by the tool itself (a silhouette on a soft-focus set) and labelled as synthetic. The
 people, outlet and story are fictional. Regenerate the GIF and images with `scripts/make_demo.sh`.
@@ -37,9 +43,12 @@ it changes meaning, no number on screen that isn't in a source, and a visible ho
   an editor approves them.
 - **Renders finished video with ffmpeg.** Word-boundary cuts with fillers, stutters and long pauses
   tightened; 9:16, 4:5, 1:1 or 16:9 at 1080 wide; burned-in captions that break where phrases break and pick
-  out the word being spoken; a name tag for every named speaker; one graphic on screen at a time; two-pass
-  loudness to -14 LUFS / -1 dBTP; measured QC; a cover frame.
-- **Hands off cleanly.** A review page that works on a phone (each cut with its findings, fixes, graphics
+  out the word being spoken; a name tag for every named speaker (moved to their next bite if the title card
+  leaves no room, and flagged if it still can't fit); one graphic on screen at a time; the outlet's mark and
+  an end card pointing back to the full story; two-pass loudness to -14 LUFS / -1 dBTP; measured QC; a cover
+  frame.
+- **Hands off cleanly.** A review page that works on a phone (a strip of the interview showing what the story
+  used and what each cut takes, then each cut with its findings, fixes, graphics
   timing, post copy and the approve command; then the story and the interview side by side), SRT captions,
   social copy, a VO script when there is VO, and a JSON edit plan per cut for rebuilding the edit in an NLE.
 
@@ -50,9 +59,11 @@ it changes meaning, no number on screen that isn't in a source, and a visible ho
 The story and the video reach overlapping audiences. Someone who read the article has already seen its best
 quotes, so a video that opens on them reads as a repeat and gets scrolled past. The interview almost always
 holds more than the article had room for: the caveat, the number the reporter cut for length, the reason
-behind the decision. In the bundled demo, the story reports a $4.2 million bus plan starting in March. The
-interview adds that the agency is still 11 drivers short and that "unless we hire them by February, the start
-date slips." That is the more useful video, and it's the one a reader of the story hasn't seen.
+behind the decision. In the bundled demo, the story reports a $4.2 million bus plan starting in March and
+quotes the transit director twice on the new frequency. The interview adds that the agency is still 11
+drivers short and that "unless we hire them by February, the start date slips." The tool marks the two quoted
+lines as already used, skips them, and builds the cuts from the six answers the story didn't touch. That is the
+more useful video, and it's the one a reader of the story hasn't seen.
 
 The same comparison keeps the cut honest. Because every unit is tied to its place in the transcript and
 every on-screen claim to a source sentence, the checks can show an editor exactly what the speaker said
@@ -71,7 +82,7 @@ uv run pytest                    # unit tests + end-to-end renders on synthetic 
 ```
 
 The demo uses no real footage: drawn interview plates, a tone per spoken word, and a fictional transit story.
-It renders two 1080x1920 cuts in about 15 seconds. The `--replay` flag feeds the planner and reviewer canned
+It renders two 1080x1920 cuts in about 15 to 25 seconds, depending on the machine. The `--replay` flag feeds the planner and reviewer canned
 model replies so the demo runs without an API key. Those replies are hand-written in the shape Claude returns,
 not recorded from a live call, and the first plan reply cites a unit that doesn't exist (`u099`) on purpose, so
 you can watch validation send it back for a repair round. The editorial hold on the second cut comes from the
@@ -91,7 +102,11 @@ uv run s2s run --video interview.mp4 --transcript interview.srt \
 With a local model instead: `--llm ollama --model qwen3.5:9b` (Ollama running locally; `s2s doctor --llm ollama`
 checks the server and that the model is pulled). Naming a backend with `--llm` makes it required: if it's down
 or its plans never validate, the run stops with exit code 2 instead of quietly shipping rules-only cuts. Add
-`--allow-fallback` to accept the fallback. Other commands:
+`--allow-fallback` to accept the fallback. If the model is slow on your machine,
+`--set analysis.llm_adjudicate=false` skips the comparison pass (the word-overlap scores still apply).
+
+A job folder keeps its own config (`config.json`), so the commands below reuse the brand, speakers and
+targets the job was run with; `--config` and `--set` on them only add overrides. Other commands:
 
 ```bash
 uv run s2s approve jobs/bus-plan a1-30 --by "Editor" --note "checked context"   # then re-render
@@ -162,7 +177,7 @@ More detail on the checks: [docs/editorial.md](docs/editorial.md). Drive/n8n int
   replay provider makes model runs reproducible offline.
 - ffmpeg/ffprobe for every cut, reframe, overlay, loudness pass and measurement.
 - Optional: faster-whisper for transcription and alignment.
-- pytest (69 tests, including end-to-end renders), ruff, GitHub Actions.
+- pytest (86 tests, including end-to-end renders and a re-render after approval), ruff, GitHub Actions.
 
 ```
 src/story_to_social/
@@ -188,7 +203,7 @@ live in one YAML file.
 
 What a custom setup usually involves: pulling the story text straight from your CMS instead of a URL,
 encoding your style guide's rules for on-screen text and attributions, your graphics package (fonts, colours,
-logo bug), and handing the JSON edit plans to whatever your editors cut in. The approval step is a command and
+a logo in place of the text mark), and handing the JSON edit plans to whatever your editors cut in. The approval step is a command and
 a fingerprint today; wiring it to a Slack button or a CMS field is a small job.
 
 ## Limitations
@@ -203,6 +218,16 @@ a fingerprint today; wiring it to a Slack button or a CMS field is a small job.
 - The rules-only planner is a fallback for smoke tests and outages; its cuts are a starting point, not
   air-ready.
 - English-centric text rules (stopwords, number words, qualifiers).
+- With a cue-timed transcript (SRT/VTT), word timings inside a cue are estimated, so stutters ("we, we
+  asked") stay in the audio and captions. Word-timed JSON or the ASR extra fixes that.
+- The model review is advisory on tone and framing. A small local model's hold only counts when it points at
+  text the tool wrote (a card, VO, post copy) or at a line the cut leaves out; otherwise it is a warning.
+
+## About me
+
+I came to this from newsroom editing, and I now build AI tooling through Tidemill. This repo is how I think
+these tools should work: the model drafts, the checks a standards editor would make run every time, and a
+person signs off on anything held. More of my work is on my [GitHub profile](https://github.com/nireson).
 
 ## License
 
