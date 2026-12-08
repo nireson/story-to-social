@@ -1,0 +1,296 @@
+"""Pluggable text model with strict JSON, validation and repair rounds.
+
+Providers
+  anthropic  Claude via the official SDK (default model claude-sonnet-5-5). Reads ANTHROPIC_API_KEY.
+  ollama     a local model through Ollama's /api/chat (JSON-constrained output, thinking off).
+  replay     canned responses from a JSON file {task: response | [responses...]} for tests and prompt tuning.
+  none       no model: callers fall back to rules (labelled "heuristic" in the review page).
+
+Every exchange can be logged to <job>/llm_log/ so prompts can be tuned against real output.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Protocol
+
+from .util import S2SError, log, write_json
+
+
+class LLMError(S2SError):
+    def __init__(self, msg: str, data: Any = None):
+        super().__init__(msg)
+        self.data = data  # last parsed (but invalid) model output, if any
+
+
+PREFERRED_KEYS = ("angles", "cuts", "units")
+
+
+def extract_json(text: str) -> Any:
+    """Pull the JSON object out of a model reply: strips <think> blocks, prefers fenced blocks, then scans
+    with raw_decode and returns the best candidate (a dict with angles/cuts/units, else the largest)."""
+    t = text or ""
+    if "</think>" in t:
+        t = t[t.rfind("</think>") + len("</think>") :]
+    dec = json.JSONDecoder()
+    cands: list[Any] = []
+    for block in re.findall(r"```(?:json)?\s*(.*?)```", t, flags=re.S):
+        cands += _scan(block, dec)
+    if not cands:
+        cands = _scan(t, dec)
+    if not cands:
+        raise ValueError("no JSON object in reply")
+    for c in cands:
+        if isinstance(c, dict) and any(k in c for k in PREFERRED_KEYS):
+            return c
+    dicts = [c for c in cands if isinstance(c, dict)]
+    return max(dicts, key=lambda d: len(json.dumps(d))) if dicts else cands[0]
+
+
+def _scan(t: str, dec: json.JSONDecoder) -> list[Any]:
+    out: list[Any] = []
+    i = 0
+    while i < len(t):
+        j = min([x for x in (t.find("{", i), t.find("[", i)) if x >= 0], default=-1)
+        if j < 0:
+            break
+        try:
+            obj, end = dec.raw_decode(t, j)
+        except json.JSONDecodeError:
+            try:  # tolerate trailing commas inside an otherwise valid object
+                fixed = re.sub(r",\s*([}\]])", r"\1", t[j:])
+                obj, end2 = dec.raw_decode(fixed, 0)
+                end = j + max(1, end2)
+            except json.JSONDecodeError:
+                i = j + 1
+                continue
+        if isinstance(obj, (dict, list)) and obj:
+            out.append(obj)
+            i = end
+        else:
+            i = j + 1
+    return out
+
+
+class Provider(Protocol):
+    name: str
+
+    def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str: ...
+
+
+class AnthropicProvider:
+    """Claude Messages API through the official SDK. Server-side refusal fallback is on, so a policy
+    decline is retried on a fallback model inside the same call instead of stopping the job."""
+
+    name = "anthropic"
+
+    def __init__(self, model: str, max_tokens: int = 16000, timeout_s: float = 600):
+        import anthropic
+
+        self.model = model
+        self.max_tokens = max_tokens
+        self.client = anthropic.Anthropic(timeout=timeout_s)
+        self._errors = anthropic
+
+    def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
+        a = self._errors
+        try:
+            resp = self.client.beta.messages.create(
+                model=self.model,
+                max_tokens=self.max_tokens,
+                system=system,
+                messages=messages,  # type: ignore[arg-type]
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",  # type: ignore[arg-type]
+            )
+        except a.AuthenticationError as e:
+            raise LLMError("Claude rejected the credentials: set ANTHROPIC_API_KEY (see .env.example)") from e
+        except a.RateLimitError as e:
+            raise LLMError(f"Claude rate limit for {task}; try again shortly") from e
+        except a.APIStatusError as e:
+            raise LLMError(f"Claude API error {e.status_code} for {task}: {e.message}") from e
+        except a.APIConnectionError as e:
+            raise LLMError(f"could not reach the Claude API for {task}: {e}") from e
+        if resp.stop_reason == "refusal":
+            raise LLMError(f"Claude declined the {task} request")
+        if resp.stop_reason == "max_tokens":
+            log("  WARNING: the model hit max_tokens; raise llm.max_tokens or reduce plan.angles/targets")
+        return "".join(getattr(b, "text", "") for b in resp.content if b.type == "text")
+
+
+class OllamaProvider:
+    """A local model through Ollama's native /api/chat (thinking off, JSON-constrained)."""
+
+    name = "ollama"
+
+    def __init__(self, model: str, base_url: str, max_tokens: int = 16000, timeout_s: float = 600):
+        self.model, self.base_url = model, base_url.rstrip("/")
+        self.max_tokens, self.timeout_s = max_tokens, timeout_s
+
+    def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, *messages],
+            "stream": False,
+            "think": False,
+            "format": "json",
+            "options": {"num_predict": self.max_tokens, "num_ctx": 32768},
+        }
+        req = urllib.request.Request(
+            self.base_url + "/api/chat",
+            data=json.dumps(body).encode(),
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as r:
+                data = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raise LLMError(f"ollama HTTP {e.code} for {task}: {e.read().decode(errors='replace')[:400]}") from e
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise LLMError(f"ollama unreachable at {self.base_url} for {task} ({e}). Is `ollama serve` running?") from e
+        return (data.get("message") or {}).get("content") or ""
+
+
+class ReplayProvider:
+    """Canned replies keyed by task; a list is consumed in order (the last one repeats)."""
+
+    name = "replay"
+
+    def __init__(self, replies: dict[str, Any]):
+        self.replies = replies
+        self.pos: dict[str, int] = {}
+
+    @classmethod
+    def from_file(cls, path: str | Path) -> ReplayProvider:
+        return cls(json.loads(Path(path).read_text(encoding="utf-8")))
+
+    def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
+        v = self.replies.get(task)
+        if v is None:
+            raise LLMError(f"replay has no response for task {task!r}")
+        if isinstance(v, list):
+            i = self.pos.get(task, 0)
+            self.pos[task] = i + 1
+            v = v[min(i, len(v) - 1)]
+        return v if isinstance(v, str) else json.dumps(v)
+
+
+def make_provider(cfg: dict[str, Any], replay: str | None = None) -> Provider | None:
+    s = cfg["llm"]
+    if replay:
+        return ReplayProvider.from_file(replay)
+    prov = str(s.get("provider", "anthropic")).lower()
+    if prov in ("none", "heuristic", "rules", ""):
+        return None
+    if prov == "anthropic":
+        if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+            log("  ANTHROPIC_API_KEY is not set: planning with rules only (set it, or use --llm ollama)")
+            return None
+        return AnthropicProvider(s["model"], int(s["max_tokens"]), float(s["timeout_s"]))
+    if prov == "ollama":
+        return OllamaProvider(s["ollama_model"], s["ollama_url"], int(s["max_tokens"]), float(s["timeout_s"]))
+    raise S2SError(f"unknown llm.provider {prov!r} (anthropic | ollama | none)")
+
+
+Validator = Callable[[Any], list[str]]
+
+
+class LLM:
+    """Wraps a provider with JSON extraction, validation and repair rounds. provider=None means rules only."""
+
+    def __init__(self, provider: Provider | None, retries: int = 2, log_dir: Path | None = None):
+        self.provider = provider
+        self.retries = retries
+        self.log_dir = Path(log_dir) if log_dir else None
+        self.calls = 0
+
+    @property
+    def available(self) -> bool:
+        return self.provider is not None
+
+    @property
+    def name(self) -> str:
+        return self.provider.name if self.provider else "none"
+
+    def chat(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
+        if self.provider is None:
+            raise LLMError(f"no model configured for {task}")
+        t0 = time.time()
+        text = self.provider.complete(task, system, messages)
+        self.calls += 1
+        if self.log_dir:
+            write_json(
+                self.log_dir / f"{self.calls:02d}_{task}.json",
+                {
+                    "task": task,
+                    "provider": self.provider.name,
+                    "seconds": round(time.time() - t0, 1),
+                    "system": system,
+                    "messages": messages,
+                    "reply": text,
+                },
+            )
+        if not text.strip():
+            raise LLMError(f"{self.provider.name} returned an empty reply for {task}")
+        log(f"  llm {task} via {self.provider.name}: {time.time() - t0:.1f}s")
+        return text
+
+    def json(
+        self,
+        task: str,
+        system: str,
+        user: str,
+        validate: Validator | None = None,
+        score: Callable[[Any], float] | None = None,
+    ) -> Any:
+        """Ask for JSON; on parse or validation failure, send the errors back (up to `retries` rounds).
+        With `score` (higher is better) the best invalid reply is attached to the final LLMError."""
+        messages = [{"role": "user", "content": user}]
+        last_err, last_data, best_data, best_score = "", None, None, None
+        for attempt in range(self.retries + 1):
+            reply = self.chat(task, system, messages)
+            try:
+                data = extract_json(reply)
+            except (ValueError, json.JSONDecodeError) as e:
+                errs = [f"not valid JSON ({e})"]
+            else:
+                last_data = data
+                try:
+                    errs = validate(data) if validate else []
+                except Exception as e:  # a validator crash is a model-output problem, not ours
+                    errs = [f"output structure invalid ({type(e).__name__}: {e})"]
+                if not errs:
+                    return data
+                if score is not None:
+                    try:
+                        sc = score(data)
+                    except Exception:
+                        sc = None
+                    if sc is not None and (best_score is None or sc > best_score):
+                        best_data, best_score = data, sc
+            last_err = "; ".join(errs[:12])
+            if attempt == self.retries:
+                break
+            messages = [
+                *messages,
+                {"role": "assistant", "content": reply[:20000]},
+                {
+                    "role": "user",
+                    "content": "Your JSON has problems:\n- "
+                    + "\n- ".join(errs[:20])
+                    + "\nReturn the complete corrected JSON only, no commentary.",
+                },
+            ]
+            log(f"  {task}: repair round {attempt + 1} of {self.retries} ({last_err[:160]})")
+        raise LLMError(
+            f"{task}: model output still invalid after {self.retries} repair rounds: {last_err[:400]}",
+            data=best_data if best_data is not None else last_data,
+        )

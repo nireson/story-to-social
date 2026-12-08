@@ -1,0 +1,507 @@
+"""Standards checks. Rules catch the mechanical failures every time; an optional model pass reads
+each cut in context for meaning, fairness and attribution. Any 'block' issue keeps the cut in
+review (rendered with a visible tag) until a person approves it with `s2s approve`."""
+
+from __future__ import annotations
+
+import re
+
+from .prompts import review_prompt
+from .speakers import speaker_info
+from .textnorm import NEGATIONS, NUMWORDS, QUALIFIERS, ends_sentence, norm_token, num_match, numbers_in, stem
+from .util import log, tc, text_fingerprint
+
+COND = {"if", "unless", "whether"}
+CONTRAST = {"but", "however", "although", "though", "yet"}
+
+
+def untraced_numbers(text: str, sources: list[str]) -> dict:
+    """Numbers in `text` that are not in any source. Within 1.5% counts as 'rounded' (a warning)."""
+    nums = numbers_in(text, significant=True)
+    pool = [n for s in sources if s for n in numbers_in(s)]
+    pool += [round(n * 100, 4) for n in pool if 0 < abs(n) < 1]  # "a quarter" supports "25%"
+    untraced, rounded = [], []
+    for n in nums:
+        if any(num_match(n, p, 0.005) for p in pool):
+            continue
+        if any(num_match(n, p, 0.015) for p in pool):
+            rounded.append(n)
+        else:
+            untraced.append(n)
+    return {"untraced": [_f(x) for x in untraced], "rounded": [_f(x) for x in rounded]}
+
+
+def _f(x: float) -> str:
+    return f"{int(x):,}" if float(x).is_integer() else f"{x:g}"
+
+
+def _next_real(words, i, step):
+    j = i + step
+    while 0 <= j < len(words) and words[j].get("filler"):
+        j += step
+    return j if 0 <= j < len(words) else None
+
+
+def _is_num_word(w: dict) -> bool:
+    t = norm_token(w["text"])
+    return bool(t) and (t[0].isdigit() or t[0] == "$" or all(p in NUMWORDS for p in t.split("-") if p))
+
+
+def _danger(tok: str) -> bool:
+    return tok in NEGATIONS or tok in QUALIFIERS or tok.endswith("n't")
+
+
+def lookahead(words, w1, speaker, max_words=8, max_s=3.0):
+    """The same speaker's words right after a bite, skipping fillers and short interjections by others
+    (someone off camera saying "Right."), up to the end of the sentence or max_words / max_s."""
+    out, j, t_end = [], w1 + 1, words[w1]["end"]
+    other = 0
+    while j < len(words) and len(out) < max_words:
+        w = words[j]
+        if w.get("junk") and not w.get("restart"):
+            break  # broke off: nothing after it continues the bite
+        if w.get("filler"):
+            j += 1
+            continue
+        if w.get("speaker") != speaker:
+            other += 1
+            if other > 3:
+                break
+            j += 1
+            continue
+        if w["start"] - t_end > max_s and not out:
+            break
+        out.append(w)
+        if ends_sentence(w["text"]):
+            break
+        j += 1
+    return out
+
+
+def lookbehind(words, w0, speaker, max_words=6):
+    out, j = [], w0 - 1
+    while j >= 0 and len(out) < max_words:
+        w = words[j]
+        if w.get("junk") and not w.get("restart"):
+            break  # the speaker broke off there: what follows is a fresh start
+        if w.get("filler"):
+            j -= 1
+            continue
+        if w.get("speaker") != speaker or ends_sentence(w["text"]):
+            break
+        out.insert(0, w)
+        j -= 1
+    return out
+
+
+def rule_issues(cut: dict, ctx) -> list[dict]:
+    ecfg = ctx.cfg["editorial"]
+    words = ctx.words
+    issues = []
+    block_neg = "block" if ecfg.get("block_on_dropped_negation", True) else "warn"
+
+    def add(sev, kind, beat, problem, fix=""):
+        issues.append({"severity": sev, "kind": kind, "beat": beat, "problem": problem, "fix": fix, "by": "rules"})
+
+    beats = cut["beats"]
+
+    def joined(a: dict, b: dict) -> bool:
+        """b carries straight on from a in the source (nothing but fillers between): no words dropped."""
+        if a["type"] != "sot" or b["type"] != "sot" or b["w0"] <= a["w1"]:
+            return False
+        if words[a["w1"]].get("speaker") != words[b["w0"]].get("speaker"):
+            return False
+        return not [w for w in words[a["w1"] + 1 : b["w0"]] if not w.get("filler")]
+
+    last_src = None
+    for bi, b in enumerate(beats):
+        if b["type"] == "sot":
+            w0, w1 = b["w0"], b["w1"]
+            # a stumble the edit can't cut around (a garbled word before the broken-off one)
+            stum = [k for k in range(w0, w1 + 1) if words[k].get("junk") and not words[k].get("restart")]
+            if stum:
+                k = stum[0]
+                around = " ".join(w["text"] for w in words[max(w0, k - 3) : min(w1, k + 2) + 1])
+                add(
+                    "warn",
+                    "delivery",
+                    bi,
+                    f"the speaker stumbles in this bite ('{around}')",
+                    "use another take of the line or trim before the stumble",
+                )
+            spk = words[w1].get("speaker")
+            last = norm_token(words[w1]["text"])
+            hard_stop = ends_sentence(words[w1]["text"])
+            cont_next = bi + 1 < len(beats) and joined(b, beats[bi + 1])
+            cont_prev = bi > 0 and joined(beats[bi - 1], b)
+            ahead = [] if cont_next else lookahead(words, w1, spk)
+            # only what comes straight after can reverse the bite: the first few words, before a comma
+            near = []
+            for w in ahead:
+                near.append(w)
+                if len(near) >= 3 or re.search(r"[,;:.!?]$", w["text"]):
+                    break
+            if cont_next:
+                pass
+            elif _danger(last) or last in COND:
+                add(block_neg, "meaning", bi, f"soundbite ends on '{words[w1]['text']}'", "end at a full stop")
+            elif not hard_stop and ahead:
+                hit = next((w for w in near if _danger(norm_token(w["text"])) or norm_token(w["text"]) in COND), None)
+                rest = " ".join(w["text"] for w in ahead)
+                if hit:
+                    add(
+                        block_neg,
+                        "meaning",
+                        bi,
+                        f'soundbite stops mid-sentence; the speaker goes on: "{rest}" '
+                        f"('{hit['text']}' may qualify or reverse it)",
+                        "extend the bite through the qualifier, or end at a full stop",
+                    )
+                elif _is_num_word(words[w1]) and _is_num_word(ahead[0]):
+                    add(
+                        "block",
+                        "fact",
+                        bi,
+                        f'soundbite cuts a number in half ("{words[w1]["text"]} | {ahead[0]["text"]}")',
+                        "end after the whole number",
+                    )
+                else:
+                    add(
+                        "warn",
+                        "meaning",
+                        bi,
+                        f'soundbite ends mid-sentence (speaker continues: "{rest}")',
+                        "check the bite still says what the speaker meant",
+                    )
+            elif (
+                hard_stop
+                and ahead
+                and norm_token(ahead[0]["text"]) in ("but", "except", "unless", "however", "although", "though")
+            ):
+                add(
+                    "warn",
+                    "meaning",
+                    bi,
+                    f"the speaker's next sentence starts with '{ahead[0]['text']}'; "
+                    "check it doesn't walk back this bite",
+                )
+            behind = [] if cont_prev else lookbehind(words, w0, words[w0].get("speaker"))
+            if behind and all(
+                norm_token(w["text"]) in ("so", "and", "but", "now", "well", "okay", "ok") or w.get("filler")
+                for w in behind
+            ):
+                behind = []  # only a leading "So"/"And" was left off
+            if behind:
+                prv = norm_token(behind[-1]["text"])
+                said = " ".join(w["text"] for w in behind)
+                # "...two seconds but | this car has 422 horsepower": a contrast word before the bite doesn't
+                # change what the bite says; "not / unless / almost | ..." does
+                if (
+                    (_danger(prv) and prv not in CONTRAST)
+                    or prv in COND
+                    or any(norm_token(w["text"]) in NEGATIONS or norm_token(w["text"]).endswith("n't") for w in behind)
+                ):
+                    add(
+                        block_neg,
+                        "meaning",
+                        bi,
+                        f'soundbite starts mid-sentence after "{said}", dropping a negation or condition',
+                        "start the bite at the beginning of the sentence",
+                    )
+                elif _is_num_word(behind[-1]) and _is_num_word(words[w0]):
+                    add(
+                        "block",
+                        "fact",
+                        bi,
+                        f'soundbite starts in the middle of a number ("{behind[-1]["text"]} | {words[w0]["text"]}")',
+                        "start before the number",
+                    )
+                else:
+                    add(
+                        "warn",
+                        "meaning",
+                        bi,
+                        f'soundbite starts mid-sentence (after "{said}")',
+                        "check the bite still says what the speaker meant",
+                    )
+            edge = [w for w in (words[w0], words[w1]) if w.get("interpolated")]
+            if edge:
+                add(
+                    "warn",
+                    "meaning",
+                    bi,
+                    f"the bite's {'first' if edge[0] is words[w0] else 'last'} word "
+                    f"('{edge[0]['text']}') wasn't heard by speech recognition; its timing is estimated",
+                    "watch the edit point",
+                )
+            if b.get("speaker") and (speaker_info(b["speaker"], ctx.cfg["brand"]) or {}).get("is_reporter"):
+                add("warn", "attribution", bi, "soundbite is the reporter speaking; make sure it is clearly a question")
+            if bi > 0 and last_src is not None and b["src_start"] < last_src:
+                add(
+                    "warn",
+                    "meaning",
+                    bi,
+                    f"soundbite from {tc(b['src_start'])} plays after later material "
+                    f"({tc(last_src)}); confirm the juxtaposition doesn't imply a link the speaker didn't make",
+                )
+            if bi > 0:
+                last_src = b["src_start"]
+        elif b["type"] == "vo":
+            srcs = [ctx.source_text(s) or "" for s in b.get("sources", [])]
+            m = untraced_numbers(b["text"], srcs)
+            if m["untraced"]:
+                add(
+                    "block" if ecfg.get("block_on_untraced_numbers", True) else "warn",
+                    "fact",
+                    bi,
+                    f"VO numbers {m['untraced']} not found in cited sources {b.get('sources')}",
+                )
+            if m["rounded"]:
+                add("warn", "fact", bi, f"VO numbers {m['rounded']} are rounded from the source")
+    for o in cut.get("overlays", []):
+        if o["type"] == "lower_third":
+            continue
+        text = f"{o.get('value', '')} {o.get('label', '')}" if o["type"] == "stat" else o.get("text", "")
+        srcs = [ctx.source_text(s) or "" for s in o.get("sources", [])]
+        m = untraced_numbers(text, srcs)
+        if m["untraced"]:
+            add(
+                "block" if ecfg.get("block_on_untraced_numbers", True) else "warn",
+                "fact",
+                o.get("beat"),
+                f"on-screen {o['type']} numbers {m['untraced']} not in cited sources {o.get('sources')}",
+            )
+        if m["rounded"]:
+            add("warn", "fact", o.get("beat"), f"on-screen {o['type']} rounds {m['rounded']} from its source")
+        src_neg = any(any(_danger(t) for t in (norm_token(x) for x in st.split())) for st in srcs)
+        txt_neg = any(_danger(norm_token(x)) or norm_token(x) in ("only", "no") for x in text.split())
+        if src_neg and not txt_neg and o["type"] in ("hook_text", "context", "label"):
+            add(
+                "warn",
+                "meaning",
+                o.get("beat"),
+                f'on-screen {o["type"]} "{text}" has no negation/qualifier but '
+                "its source does; check it doesn't flip the meaning",
+            )
+        drift = qualifier_drift(text, srcs)
+        if drift:
+            add(
+                "block" if o["type"] == "hook_text" else "warn",
+                "fact",
+                o.get("beat"),
+                f"on-screen {o['type']} says {', '.join(repr(d) for d in drift)} but its sources don't; "
+                "check the wording doesn't change the facts",
+                "use the source's own words",
+            )
+    if ctx.story and cut["beats"] and cut["beats"][0]["type"] == "sot":
+        lab = ((ctx.nov or {}).get("units", {}).get(cut["beats"][0]["units"][0]) or {}).get("label")
+        if lab in ("covered", "quoted"):
+            add("warn", "fairness", 0, "the hook is already in the published story (not new to readers)")
+    return issues
+
+
+# words that change a fact when a paraphrase adds them ("8 months early" for "eight months before launch")
+DRIFT_WORDS = {
+    "early",
+    "earlier",
+    "late",
+    "later",
+    "ahead",
+    "behind",
+    "first",
+    "last",
+    "only",
+    "never",
+    "always",
+    "all",
+    "every",
+    "most",
+    "least",
+    "best",
+    "worst",
+    "fastest",
+    "slowest",
+    "cheapest",
+    "priciest",
+    "record",
+    "double",
+    "doubled",
+    "triple",
+    "half",
+    "halved",
+    "twice",
+    "free",
+    "banned",
+    "ban",
+    "recall",
+    "recalled",
+    "cancel",
+    "cancelled",
+    "canceled",
+    "delay",
+    "delayed",
+    "kill",
+    "kills",
+    "killed",
+    "dead",
+    "dies",
+    "fail",
+    "fails",
+    "failed",
+    "secret",
+    "illegal",
+    "lawsuit",
+    "sued",
+}
+
+
+def qualifier_drift(text: str, sources: list[str]) -> list[str]:
+    """Fact-changing words in on-screen text that none of its sources contain (by stem)."""
+    src = {stem(norm_token(w)) for s in sources for w in s.split()}
+    out = []
+    for w in text.split():
+        t = norm_token(w)
+        if t in DRIFT_WORDS and stem(t) not in src and t not in src:
+            out.append(t)
+    return list(dict.fromkeys(out))
+
+
+def review_text(cut: dict, ctx) -> str:
+    """The cut as an editor would read it, with context around every bite and every cited source."""
+    words = ctx.words
+    lines = [f"CUT {cut['id']} ({cut['mode']}, ~{cut['estimate_s']}s) — {cut.get('title', '')}"]
+    for bi, b in enumerate(cut["beats"]):
+        if b["type"] == "sot":
+            lo = max(0, b["w0"] - 30)
+            hi = min(len(words), b["w1"] + 31)
+            before = " ".join(w["text"] for w in words[lo : b["w0"]] if not w.get("filler"))
+            after = " ".join(w["text"] for w in words[b["w1"] + 1 : hi] if not w.get("filler"))
+            who = b.get("speaker") or "speaker"
+            lines.append(f'[{bi}] SOT {b["role"]} — {who} at {tc(b["src_start"])}: "{b["text"]}"')
+            lines.append(f'    context before: "...{before}"')
+            lines.append(f'    context after: "{after}..."')
+        else:
+            lines.append(f'[{bi}] VO {b["role"]} (reporter): "{b["text"]}"')
+            for s in b.get("sources", []):
+                lines.append(f'    source {s}: "{ctx.source_text(s)}"')
+    for o in cut.get("overlays", []):
+        if o["type"] == "lower_third":
+            continue
+        txt = f"{o.get('value', '')} {o.get('label', '')}".strip() if o["type"] == "stat" else o.get("text", "")
+        lines.append(f'ON SCREEN ({o["type"]}, beat {o.get("beat", 0)}): "{txt}"')
+        for s in o.get("sources", []):
+            lines.append(f'    source {s}: "{ctx.source_text(s)}"')
+    return "\n".join(lines)
+
+
+def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    ids = {c["id"] for c in cuts}
+
+    def validate(d):
+        if not isinstance(d, dict) or not isinstance(d.get("cuts"), list):
+            return ['top level must be {"cuts": [...]}']
+        errs = []
+        for c in d["cuts"]:
+            if c.get("id") not in ids:
+                errs.append(f"unknown cut id {c.get('id')!r}")
+            for i in c.get("issues", []):
+                if i.get("severity") not in ("block", "warn"):
+                    errs.append(f"{c.get('id')}: severity must be block|warn")
+        return errs
+
+    for k in range(0, len(cuts), 4):
+        batch = cuts[k : k + 4]
+        system, user = review_prompt([review_text(c, ctx) for c in batch])
+        try:
+            d = ctx.llm.json("review", system, user, validate=validate)
+        except Exception as e:
+            log(f"  editorial model review unavailable ({e}); rules only")
+            for c in batch:
+                out.setdefault(c["id"], []).append(
+                    {
+                        "severity": "warn",
+                        "kind": "process",
+                        "beat": None,
+                        "problem": "model review did not run; read this cut yourself",
+                        "fix": "",
+                        "by": "system",
+                    }
+                )
+            continue
+        for c in d.get("cuts", []):
+            for i in c.get("issues", []):
+                if not isinstance(i, dict):
+                    continue
+                beat = i.get("beat")
+                try:
+                    beat = int(beat) if beat is not None else None
+                except (TypeError, ValueError):
+                    m = re.search(r"\d+", str(beat))
+                    beat = int(m.group(0)) if m else None
+                out.setdefault(c["id"], []).append(
+                    {
+                        "severity": i.get("severity", "warn"),
+                        "kind": i.get("kind", ""),
+                        "beat": beat,
+                        "problem": str(i.get("problem", "")),
+                        "fix": i.get("fix", ""),
+                        "by": "model",
+                    }
+                )
+    return out
+
+
+def cut_fingerprint(cut: dict) -> str:
+    """What an approval vouches for: every word on air and on screen, and where it comes from."""
+    beats = [{k: b.get(k) for k in ("type", "w0", "w1", "text", "sources", "speaker")} for b in cut.get("beats", [])]
+    ovs = [
+        {k: o.get(k) for k in ("type", "text", "value", "label", "speaker", "beat", "sources")}
+        for o in cut.get("overlays", [])
+    ]
+    return text_fingerprint(beats, ovs)
+
+
+def review_cuts(cuts: list[dict], ctx) -> None:
+    """Attach cut['editorial'] = {status, issues, approved, ...}. An approval is kept only while the
+    cut's content is exactly what was approved (any edit to words, trims, VO or overlays clears it)."""
+    model = {}
+    if ctx.cfg["editorial"].get("llm_review", True) and ctx.llm is not None and ctx.llm.available:
+        model = llm_review(cuts, ctx)
+    for c in cuts:
+        issues = rule_issues(c, ctx) + model.get(c["id"], [])
+        sev = {i["severity"] for i in issues}
+        prev = c.get("editorial") or {}
+        still = bool(prev.get("approved")) and prev.get("approved_fp") == cut_fingerprint(c)
+        c["editorial"] = {
+            "status": "blocked" if "block" in sev else ("warn" if "warn" in sev else "ok"),
+            "issues": issues,
+            "approved": still,
+            "approved_by": prev.get("approved_by") if still else None,
+            "approved_at": prev.get("approved_at") if still else None,
+            "approved_fp": prev.get("approved_fp") if still else None,
+            "approval_note": prev.get("approval_note") if still else None,
+        }
+        if prev.get("approved") and not still:
+            c["editorial"]["approval_cleared"] = "cut changed after approval"
+
+
+def approve(cut: dict, by: str, note: str = "") -> None:
+    """Record a person's approval. It vouches for this exact content: any later edit clears it."""
+    import datetime as dt
+
+    ed = cut.setdefault("editorial", {"status": "ok", "issues": []})
+    ed.update(
+        approved=True,
+        approved_by=by,
+        approval_note=note or None,
+        approved_at=dt.datetime.now().isoformat(timespec="seconds"),
+        approved_fp=cut_fingerprint(cut),
+    )
+    ed.pop("approval_cleared", None)
+
+
+def held(cut: dict) -> bool:
+    """Blocked and not approved: renders with the review tag and must not be published."""
+    ed = cut.get("editorial") or {}
+    return ed.get("status") == "blocked" and not ed.get("approved")

@@ -1,0 +1,175 @@
+"""Command line: `s2s run | demo | render | recheck | approve | doctor`."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from .config import load_config
+from .pipeline import Job
+from .util import S2SError, log, set_quiet
+
+
+def _common(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--config", action="append", default=[], help="YAML config file (repeatable)")
+    p.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="override a config value, e.g. --set plan.targets=[30,60]",
+    )
+    p.add_argument("--llm", choices=["anthropic", "ollama", "none"], help="text model backend (default: anthropic)")
+    p.add_argument("--model", help="model id/tag for the chosen backend")
+    p.add_argument("--replay", help="JSON file of canned model replies (offline runs, tests, prompt tuning)")
+    p.add_argument("-q", "--quiet", action="store_true")
+
+
+def _cfg(a: argparse.Namespace, extra_sets: list[str] | None = None) -> dict:
+    sets = list(extra_sets or []) + list(a.set)
+    if a.llm:
+        sets.append(f"llm.provider={a.llm}")
+    if a.model:
+        sets.append(("llm.ollama_model=" if a.llm == "ollama" else "llm.model=") + a.model)
+    return load_config(a.config, sets)
+
+
+def cmd_run(a: argparse.Namespace) -> int:
+    cfg = _cfg(a)
+    job = Job(a.job, cfg, replay=a.replay)
+    review = job.run(a.video, a.transcript, a.story, render=not a.no_render)
+    _summary(job, review)
+    return 0
+
+
+def cmd_demo(a: argparse.Namespace) -> int:
+    from .demo import make_inputs
+
+    out = Path(a.out).resolve()
+    if a.fresh:
+        shutil.rmtree(out, ignore_errors=True)
+    log(f"demo: writing synthetic inputs to {out / 'inputs'}")
+    inp = make_inputs(out / "inputs")
+    a.config = [str(inp["brand"]), *a.config]
+    if not a.llm and not a.replay:
+        a.llm = "anthropic" if os.environ.get("ANTHROPIC_API_KEY") else "none"
+    cfg = _cfg(a, ["render.width=540", "render.preset=veryfast", "plan.angles=2", "plan.targets=[20]"])
+    job = Job(out / "job", cfg, replay=a.replay)
+    review = job.run(str(inp["video"]), str(inp["transcript"]), str(inp["story"]))
+    _summary(job, review)
+    return 0
+
+
+def cmd_render(a: argparse.Namespace) -> int:
+    job = Job(a.job, _cfg(a), replay=a.replay)
+    job.render(only=a.cuts.split(",") if a.cuts else None, aspects=a.aspects.split(",") if a.aspects else None)
+    _summary(job, job.export())
+    return 0
+
+
+def cmd_recheck(a: argparse.Namespace) -> int:
+    job = Job(a.job, _cfg(a), replay=a.replay)
+    for c in job.review():
+        print(f"{c['id']}: {c['editorial']['status']}" + (" (approved)" if c["editorial"].get("approved") else ""))
+    job.export()
+    return 0
+
+
+def cmd_approve(a: argparse.Namespace) -> int:
+    job = Job(a.job, _cfg(a))
+    cut = job.approve(a.cut, a.by, a.note or "")
+    print(f"{cut['id']} approved by {a.by}. Re-render it to remove the review tag: s2s render {a.job} --cuts {a.cut}")
+    return 0
+
+
+def cmd_doctor(a: argparse.Namespace) -> int:
+    cfg = _cfg(a)
+    ok = True
+    for b in ("ffmpeg", "ffprobe"):
+        found = shutil.which(b)
+        ok &= bool(found)
+        print(f"{'ok ' if found else 'MISSING'} {b}")
+    prov = cfg["llm"]["provider"]
+    if prov == "anthropic":
+        has = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+        print(
+            f"{'ok ' if has else 'note'} anthropic: {cfg['llm']['model']}"
+            + ("" if has else " (ANTHROPIC_API_KEY not set: rules-only planning)")
+        )
+    elif prov == "ollama":
+        print(f"info ollama: {cfg['llm']['ollama_model']} at {cfg['llm']['ollama_url']}")
+    else:
+        print("info llm: none (rules-only planning)")
+    try:
+        import faster_whisper  # type: ignore[import-not-found]  # noqa: F401
+
+        print("ok  faster-whisper (jobs can run without a transcript)")
+    except ImportError:
+        print("info faster-whisper not installed (a word- or cue-timed transcript is required)")
+    return 0 if ok else 1
+
+
+def _summary(job: Job, review: Path) -> None:
+    for key, r in sorted((job.meta.get("renders") or {}).items()):
+        print(f"{key}: {r['status']}, editorial {r['editorial']}, QC {r['qc']['status']} -> render/{r['video']}")
+    print(f"review page: {review}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="s2s",
+        description="Source video + transcript + published story -> "
+        "vertical social cuts that lead with what the story left out.",
+    )
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("run", help="analyse, plan, check and render a job")
+    p.add_argument("--video", required=True)
+    p.add_argument("--transcript", help="JSON (whisper/WhisperX/Deepgram/AssemblyAI/Rev), SRT, VTT, TXT or DOCX")
+    p.add_argument("--story", help="the published story: URL, .html, .md, .txt or .docx")
+    p.add_argument("--job", required=True, help="job folder (created if missing)")
+    p.add_argument("--no-render", action="store_true", help="plan and check only")
+    _common(p)
+    p.set_defaults(fn=cmd_run)
+    p = sub.add_parser("demo", help="generate synthetic inputs and run the whole pipeline on them")
+    p.add_argument("--out", default="demo-output")
+    p.add_argument("--fresh", action="store_true", help="delete the output folder first")
+    _common(p)
+    p.set_defaults(fn=cmd_demo)
+    p = sub.add_parser("render", help="re-render cuts (after editing cuts/*.json or approving)")
+    p.add_argument("job")
+    p.add_argument("--cuts", help="comma-separated cut ids (default: all)")
+    p.add_argument("--aspects", help="comma-separated aspects: 9x16,4x5,1x1,16x9")
+    _common(p)
+    p.set_defaults(fn=cmd_render)
+    p = sub.add_parser("recheck", help="re-run the editorial checks on cuts/*.json")
+    p.add_argument("job")
+    _common(p)
+    p.set_defaults(fn=cmd_recheck)
+    p = sub.add_parser("approve", help="clear an editorial hold on one cut")
+    p.add_argument("job")
+    p.add_argument("cut")
+    p.add_argument("--by", required=True)
+    p.add_argument("--note")
+    _common(p)
+    p.set_defaults(fn=cmd_approve)
+    p = sub.add_parser("doctor", help="check ffmpeg, model backend and optional extras")
+    _common(p)
+    p.set_defaults(fn=cmd_doctor)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = build_parser().parse_args(argv)
+    set_quiet(a.quiet)
+    try:
+        return int(a.fn(a))
+    except S2SError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

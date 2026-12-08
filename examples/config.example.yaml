@@ -1,0 +1,26 @@
+# Copy, edit, and pass with --config. Any key from story_to_social/config.py can be set here.
+llm:
+  provider: anthropic          # anthropic | ollama | none
+  model: claude-sonnet-5-5
+  # ollama_model: qwen3:14b
+  # ollama_url: http://127.0.0.1:11434
+
+plan:
+  angles: 3
+  targets: [30, 60]
+  aspects: ["9x16", "4x5"]
+  format: auto                 # auto | presenter | montage | reported
+  mode: soundbite              # soundbite | vo_sot | vo (VO only in the reported format)
+
+captions:
+  fixes:                       # spell names the way the newsroom does
+    "riverton transit": "Riverton Transit"
+
+brand:
+  name: "Your Outlet"
+  accent: "#E4572E"
+  reporter: {name: "Reporter Name", title: "Transit reporter"}
+  speakers:                    # transcript speaker label -> lower-third name and title
+    S1: {name: "Interviewee Name", title: "Their title"}
+    S0: {name: "Reporter Name", is_reporter: true}
+  hashtags: ["#YourTag"]

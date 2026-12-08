@@ -1,0 +1,265 @@
+{
+  "name": "story-to-social: Drive inbox -> cuts (example)",
+  "nodes": [
+    {
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "CONFIG",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "inboxFolderId",
+              "type": "string",
+              "value": "YOUR_DRIVE_INBOX_FOLDER_ID"
+            },
+            {
+              "name": "outputFolderId",
+              "type": "string",
+              "value": "YOUR_DRIVE_OUTPUT_FOLDER_ID"
+            },
+            {
+              "name": "workDir",
+              "type": "string",
+              "value": "/data/story-to-social"
+            },
+            {
+              "name": "notifyTo",
+              "type": "string",
+              "value": "={{ $env.S2S_NOTIFY_TO }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "List new job files",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "='{{ $json.inboxFolderId }}' in parents and trashed = false",
+        "returnAll": true,
+        "filter": {}
+      }
+    },
+    {
+      "name": "Download",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        }
+      }
+    },
+    {
+      "name": "Save to work folder",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('CONFIG').item.json.workDir }}/inbox/{{ $binary.data.fileName }}"
+      }
+    },
+    {
+      "name": "Run story-to-social",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        0
+      ],
+      "executeOnce": true,
+      "parameters": {
+        "command": "=cd {{ $('CONFIG').item.json.workDir }} && s2s run --video inbox/video.mp4 --transcript inbox/transcript.srt --story inbox/story.txt --job job -q"
+      }
+    },
+    {
+      "name": "Read renders",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{ $('CONFIG').item.json.workDir }}/job/render/*.{mp4,srt,jpg}"
+      }
+    },
+    {
+      "name": "Upload to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "name": "={{ $binary.data.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('CONFIG').item.json.outputFolderId }}"
+        }
+      }
+    },
+    {
+      "name": "Email: cuts ready",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1760,
+        0
+      ],
+      "executeOnce": true,
+      "parameters": {
+        "sendTo": "={{ $('CONFIG').item.json.notifyTo }}",
+        "subject": "story-to-social: cuts ready",
+        "emailType": "text",
+        "message": "New cuts are in the output folder. Read review.html before posting: held cuts carry an 'Editorial review' tag until someone approves them."
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "CONFIG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CONFIG": {
+      "main": [
+        [
+          {
+            "node": "List new job files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List new job files": {
+      "main": [
+        [
+          {
+            "node": "Download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download": {
+      "main": [
+        [
+          {
+            "node": "Save to work folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to work folder": {
+      "main": [
+        [
+          {
+            "node": "Run story-to-social",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run story-to-social": {
+      "main": [
+        [
+          {
+            "node": "Read renders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read renders": {
+      "main": [
+        [
+          {
+            "node": "Upload to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Drive": {
+      "main": [
+        [
+          {
+            "node": "Email: cuts ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "note": "Example only. Credentials, folder IDs and addresses are placeholders; attach your own Google Drive and Gmail credentials in n8n after import."
+  }
+}

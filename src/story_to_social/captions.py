@@ -1,0 +1,284 @@
+"""Captions from the EDL's output-timeline words: phrase-aware chunks, SRT sidecar.
+
+Chunks break where the phrase breaks: sentences, pauses and beats always; inside a sentence at commas
+and before conjunctions, never between a number and its unit, and not after a word the phrase
+continues from ("in", "the"). Burn-in is done by the renderer from PNGs (see graphics.py), so any
+ffmpeg build works, with or without libass.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from .textnorm import NUMWORDS
+
+# words a caption should not end on, because the phrase continues ("in | between", "the | budget")
+GLUE = {
+    "a",
+    "an",
+    "the",
+    "of",
+    "in",
+    "on",
+    "at",
+    "to",
+    "for",
+    "with",
+    "from",
+    "by",
+    "into",
+    "onto",
+    "as",
+    "and",
+    "or",
+    "but",
+    "so",
+    "if",
+    "than",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "have",
+    "has",
+    "had",
+    "can",
+    "could",
+    "will",
+    "would",
+    "should",
+    "may",
+    "might",
+    "must",
+    "do",
+    "does",
+    "did",
+    "my",
+    "your",
+    "his",
+    "her",
+    "our",
+    "their",
+    "its",
+    "this",
+    "these",
+    "those",
+    "i",
+    "you",
+    "we",
+    "they",
+    "he",
+    "she",
+    "it's",
+    "that's",
+    "there's",
+    "here's",
+    "what's",
+    "i'm",
+    "you're",
+    "we're",
+    "they're",
+    "not",
+    "no",
+    "some",
+    "any",
+    "every",
+    "each",
+    "both",
+    "how",
+    "what",
+    "which",
+    "who",
+    "where",
+    "when",
+    "why",
+    "gonna",
+    "wanna",
+    "s",
+    "kind",
+    "sort",
+    "lot",
+    "it",
+}
+# weaker: usually lead into the next word ("really | fast")
+SOFT_GLUE = {
+    "very",
+    "really",
+    "quite",
+    "pretty",
+    "too",
+    "more",
+    "most",
+    "less",
+    "about",
+    "like",
+    "just",
+    "much",
+    "fully",
+    "all",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "that",
+    "nearly",
+    "almost",
+    "such",
+    "got",
+    "get",
+    "gets",
+    "getting",
+    "going",
+    "super",
+    "even",
+}
+UNITS = re.compile(
+    r"^(inch|inches|seconds?|secs?|mph|km|kph|hp|horsepower|kw|kwh|miles?|percent|%|"
+    r"liters?|minutes?|hours?|days?|weeks?|months?|years?|dollars?|grand|thousand|million|billion|"
+    r"feet|foot|ft|meters?|mm|cm|kg|pounds?|tons?|people|riders|drivers|buses|homes)[.,!?]?$",
+    re.I,
+)
+_BREAK_BEFORE = {
+    "and",
+    "but",
+    "so",
+    "because",
+    "which",
+    "that",
+    "when",
+    "while",
+    "if",
+    "or",
+    "then",
+    "who",
+    "where",
+    "although",
+    "though",
+    "unless",
+}
+
+
+def _bare(t: str) -> str:
+    return re.sub(r"[^\w'%/.-]", "", t.lower()).strip(".")
+
+
+def _end_score(seg: list[dict], j: int) -> float:
+    """How good it is to end a caption after seg[j-1] (the next starts with seg[j])."""
+    last, nxt = seg[j - 1]["text"], seg[j]["text"]
+    sc = 0.0
+    if re.search(r"[.!?]$", last):
+        sc += 4
+    elif re.search(r"[,;:]$", last):
+        sc += 3
+    elif _bare(last) in GLUE:
+        sc -= 2.5
+    elif _bare(last) in SOFT_GLUE:
+        sc -= 1.2
+    if _bare(nxt) in _BREAK_BEFORE:
+        sc += 1.2
+    elif _bare(nxt) in ("of", "'s", "enough", "too", "though"):
+        sc -= 1.5
+    if (re.search(r"\d", last) or _bare(last) in NUMWORDS) and UNITS.match(_bare(nxt) or nxt):
+        sc -= 4  # "14 | minutes"
+    if seg[j]["t0"] - seg[j - 1]["t1"] >= 0.2:
+        sc += 1.0
+    return sc
+
+
+def _split_phrase(seg: list[dict], max_words: int, max_chars: int) -> list[list[dict]]:
+    """Best split of one run of speech into captions (dynamic programming over break points)."""
+    n = len(seg)
+    if n == 0:
+        return []
+    inf = float("inf")
+    best, prev = [0.0] + [inf] * n, [0] * (n + 1)
+    for j in range(1, n + 1):
+        for i in range(j - 1, -1, -1):
+            piece = seg[i:j]
+            k = j - i
+            if k > 1 and (k > max_words or len(" ".join(x["text"] for x in piece)) > max_chars):
+                break
+            c = 1.0 + 0.15 * max(0, 4 - k)
+            if k == 1 and n > 1:
+                c += 3.0  # a one-word caption flashes by
+            if piece[-1]["t1"] - piece[0]["t0"] < 0.5 and n > k:
+                c += 1.0
+            if j < n:
+                c -= _end_score(seg, j)
+            if best[i] + c < best[j]:
+                best[j], prev[j] = best[i] + c, i
+    out, j = [], n
+    while j > 0:
+        out.append(seg[prev[j] : j])
+        j = prev[j]
+    return out[::-1]
+
+
+def chunk(words: list[dict], max_words: int = 7, max_chars: int = 32, gap: float = 0.35) -> list[list[dict]]:
+    runs: list[list[dict]] = []
+    cur: list[dict] = []
+    prev_beat: object = object()
+    for w in words:
+        if w.get("beat") != prev_beat:  # a bite that starts mid-sentence still reads as a sentence
+            prev_beat = w.get("beat")
+            t = w.get("text", "")
+            if t[:1].islower() and t.isascii():
+                w = dict(w, text=t[:1].upper() + t[1:])
+        if cur:
+            hard = (
+                w["t0"] - cur[-1]["t1"] >= gap
+                or w.get("beat") != cur[-1].get("beat")
+                or re.search(r"[.!?]$", cur[-1]["text"])
+            )
+            if hard:
+                runs.append(cur)
+                cur = []
+        cur.append(w)
+    if cur:
+        runs.append(cur)
+    out: list[list[dict]] = []
+    for r in runs:
+        out += _split_phrase(r, max_words, max_chars)
+    return out
+
+
+def apply_fixes(text: str, fixes: dict) -> str:
+    for a, b in (fixes or {}).items():
+        text = re.sub(rf"(?<![\w-]){re.escape(a)}(?![\w-])", b, text, flags=re.I)
+    return text
+
+
+def cues(words: list[dict], cfg: dict, total: float) -> list[dict]:
+    """[{"t0", "t1", "text"}] in output time. Each cue holds until the next starts (up to 0.6 s later)."""
+    c = cfg["captions"]
+    out = []
+    chunks = chunk(words, int(c.get("max_words", 7)), int(c.get("max_chars", 32)))
+    for k, ch in enumerate(chunks):
+        text = apply_fixes(" ".join(w["text"] for w in ch), c.get("fixes") or {})
+        text = re.sub(r"\s+([,.;:!?])", r"\1", text).strip()
+        t0 = ch[0]["t0"]
+        nxt = chunks[k + 1][0]["t0"] if k + 1 < len(chunks) else total
+        t1 = min(nxt, max(ch[-1]["t1"] + 0.6, t0 + 0.8), total)
+        out.append({"t0": round(t0, 3), "t1": round(t1, 3), "text": text})
+    return out
+
+
+def _srt_ts(t: float) -> str:
+    ms = round(max(0.0, t) * 1000)
+    return f"{ms // 3600000:02d}:{(ms // 60000) % 60:02d}:{(ms // 1000) % 60:02d},{ms % 1000:03d}"
+
+
+def write_srt(cue_list: list[dict], path: Path) -> Path:
+    blocks = [f"{i}\n{_srt_ts(c['t0'])} --> {_srt_ts(c['t1'])}\n{c['text']}\n" for i, c in enumerate(cue_list, 1)]
+    path.write_text("\n".join(blocks), encoding="utf-8")
+    return path

@@ -1,0 +1,1121 @@
+"""Angles, hooks and beat structure: from the LLM (validated, with repair rounds) or from rules.
+
+A cut (schema s2s-cut/1) is what every later stage consumes:
+  {"id": "a1-30", "angle": "a1", "title", "why", "target_s", "mode", "estimate_s",
+   "beats": [{"type": "sot", "role", "units", "w0", "w1", "text", "speaker", "dur", "src_start"} |
+             {"type": "vo", "role", "id", "text", "sources", "dur"}],
+   "overlays": [...], "social": {...}, "editorial": {...}}
+"""
+
+from __future__ import annotations
+
+import itertools
+import re
+
+from .editorial import untraced_numbers
+from .formats import rules as format_rules
+from .llm import LLM, LLMError
+from .prompts import plan_prompt
+from .speakers import speaker_info
+from .textnorm import FILLERS, content_stems, norm_token, numbers_in, split_sentences
+from .timeline import span_duration
+from .units import hook_score
+from .util import log
+
+ROLES = {"hook", "context", "evidence", "tension", "turn", "payoff", "button"}
+OVERLAYS = {"hook_text", "subject", "stat", "label", "context", "lower_third"}
+MODES = {"soundbite", "vo_sot", "vo"}
+
+
+class Ctx:
+    """Everything the planner and the editorial checks need, bundled."""
+
+    def __init__(
+        self,
+        words: list[dict],
+        units: list[dict],
+        nov: dict | None,
+        story: dict | None,
+        cfg: dict,
+        llm: LLM | None = None,
+        fmt: str = "reported",
+    ):
+        self.words, self.units, self.nov, self.story, self.cfg, self.llm = words, units, nov, story, cfg, llm
+        self.fmt = fmt  # presenter | montage | reported (formats.py)
+        self.brand = cfg.get("brand") or {}
+        self.by_id = {u["id"]: u for u in units}
+        self.index = {u["id"]: i for i, u in enumerate(units)}
+        self.story_by_id = {s["id"]: s for s in (story or {}).get("sentences", [])}
+        self.speakers = sorted({u["speaker"] for u in units if u.get("speaker")})
+        self.scores: dict[str, float] = {}
+
+    def source_text(self, sid: str) -> str | None:
+        sid = str(sid).split(":")[-1].strip()
+        if sid in self.story_by_id:
+            return self.story_by_id[sid]["text"]
+        if sid in self.by_id:
+            return self.by_id[sid]["clean"]
+        return None
+
+    def novelty(self, uid: str) -> float | None:
+        return ((self.nov or {}).get("units", {}).get(uid) or {}).get("novelty")
+
+
+# ------------------------------------------------------------------ phrase lookup
+def _find_phrase(words, lo, hi, phrase: str, want_end: bool) -> int | None:
+    """Word index where a start_at/end_at phrase begins/ends inside [lo, hi]. Tolerant of the small slips
+    models make copying ("couple times a week" for "couple of times a week"): the best in-order match
+    of at least 75 % of the phrase's words wins; end_at prefers the later of equal matches."""
+    target = [norm_token(t) for t in phrase.split() if norm_token(t)]
+    if not target:
+        return None
+    seq = [(i, norm_token(words[i]["text"])) for i in range(lo, hi + 1) if not words[i].get("filler")]
+    toks = [t for _, t in seq]
+    n = len(target)
+    best, best_pos = 0.0, None
+    for i in range(0, len(toks)):
+        if toks[i] != target[0] and (i + 1 >= len(toks) or toks[i + 1] != target[min(1, n - 1)]):
+            continue  # a match starts on (or right before) the phrase's first word
+        win = toks[i : i + n + 2]
+        # longest common subsequence, remembering where the match starts and ends
+        m = len(win)
+        L = [[0] * (n + 1) for _ in range(m + 1)]
+        for x in range(m - 1, -1, -1):
+            for y in range(n - 1, -1, -1):
+                L[x][y] = L[x + 1][y + 1] + 1 if win[x] == target[y] else max(L[x + 1][y], L[x][y + 1])
+        k = L[0][0]
+        if not k:
+            continue
+        x = y = 0
+        first = last = None
+        while x < m and y < n:
+            if win[x] == target[y]:
+                first = x if first is None else first
+                last = x
+                x += 1
+                y += 1
+            elif L[x + 1][y] >= L[x][y + 1]:
+                x += 1
+            else:
+                y += 1
+        r = k / n
+        if r > best + 1e-9 or (abs(r - best) < 1e-9 and want_end):
+            best, best_pos = r, (i + first, i + last)
+    if best_pos is None or best < 0.75:
+        return None
+    return seq[best_pos[1]][0] if want_end else seq[best_pos[0]][0]
+
+
+def _spoken(words: list[dict], w0: int, w1: int) -> str:
+    """The words of a bite as they will be heard (fillers and stutters are cut in the edit)."""
+    return " ".join(w["text"] for w in words[w0 : w1 + 1] if not w.get("filler") and not w.get("repeat"))
+
+
+def _trim_fillers(words, w0, w1):
+    while w0 < w1 and (words[w0].get("filler") or norm_token(words[w0]["text"]) in FILLERS):
+        w0 += 1
+    while w1 > w0 and (words[w1].get("filler") or norm_token(words[w1]["text"]) in FILLERS):
+        w1 -= 1
+    return w0, w1
+
+
+# ------------------------------------------------------------------ normalize + validate
+def _str(v) -> str:
+    return v if isinstance(v, str) else ("" if v is None else str(v))
+
+
+def _int(v, default=0):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        m = re.search(r"-?\d+", _str(v))
+        return int(m.group(0)) if m else default
+
+
+def normalize(data: dict, ctx: Ctx) -> tuple[list[dict], list[str], list[dict]]:
+    """Resolve and check a plan. Returns (cuts, errors, angles); each cut carries its own errors in
+    cut['_errors'] so valid cuts can be kept when others fail."""
+    cfg = ctx.cfg
+    errs: list[str] = []
+    cuts: list[dict] = []
+    angles_out = []
+    wps = float(cfg["vo"]["words_per_second"])
+    tol = float(cfg["plan"]["duration_tolerance"])
+    want_mode = cfg["plan"]["mode"]
+    fr = format_rules(ctx.fmt)
+    if not fr["vo"]:
+        want_mode = "soundbite"
+    hook_title_ok = fr["hook_title"]
+    angles = data.get("angles") if isinstance(data, dict) else None
+    if not isinstance(angles, list) or not angles:
+        return [], ['top level must be {"angles": [...]} with at least one angle'], []
+    seen = set()
+    for ai, ang in enumerate(angles):
+        if not isinstance(ang, dict):
+            errs.append(f"angles[{ai}] must be an object")
+            continue
+        aid = re.sub(r"[^a-z0-9]", "", _str(ang.get("id") or f"a{ai + 1}").lower()) or f"a{ai + 1}"
+        angles_out.append({"id": aid, "title": _str(ang.get("title")), "why": _str(ang.get("why"))})
+        cut_list = ang.get("cuts") if isinstance(ang.get("cuts"), list) else []
+        if not cut_list:
+            errs.append(f"angle {aid}: cuts must be a non-empty list")
+        for cut in cut_list:
+            cerr: list[str] = []
+            if not isinstance(cut, dict):
+                errs.append(f"angle {aid}: each cut must be an object")
+                continue
+            try:
+                target = round(float(cut.get("target_s")))
+            except (TypeError, ValueError):
+                errs.append(f"angle {aid}: cut target_s must be a number")
+                continue
+            cid = f"{aid}-{target}"
+            while cid in seen:
+                cid += "b"
+            seen.add(cid)
+            where = f"cut {cid}"
+            mode = _str(cut.get("mode") or ("vo_sot" if want_mode == "auto" else want_mode)).strip()
+            if mode not in MODES:
+                cerr.append(f"{where}: mode must be one of {sorted(MODES)}")
+                mode = "vo_sot"
+            if want_mode != "auto" and mode != want_mode:
+                cerr.append(f"{where}: the job requires mode {want_mode!r}")
+            beats_out, total, soft_pre = [], 0.0, []
+            beats_in = cut.get("beats") if isinstance(cut.get("beats"), list) else []
+            for bi, b in enumerate(beats_in):
+                bw = f"{where} beat {bi}"
+                if not isinstance(b, dict):
+                    cerr.append(f"{bw}: must be an object")
+                    continue
+                btype = b.get("type")
+                role = _str(b.get("role")).lower()
+                if role not in ROLES:  # cosmetic: note it for the repair round, keep the beat
+                    soft_pre.append(f"{bw}: role must be one of {sorted(ROLES)}")
+                    role = "hook" if bi == 0 else "evidence"
+                if btype == "sot":
+                    if mode == "vo":
+                        cerr.append(f"{bw}: mode 'vo' cannot contain soundbites")
+                    uids = b.get("units") or ([b["unit"]] if b.get("unit") else [])
+                    if isinstance(uids, str):
+                        uids = [u.strip() for u in re.split(r"[,\s]+", uids) if u.strip()]
+                    uids = [_str(u) for u in uids] if isinstance(uids, list) else []
+                    if not uids or any(u not in ctx.by_id for u in uids):
+                        cerr.append(f"{bw}: unknown unit id(s) {uids}")
+                        continue
+                    idx = [ctx.index[u] for u in uids]
+                    if idx != list(range(idx[0], idx[0] + len(idx))):
+                        cerr.append(f"{bw}: units {uids} must be consecutive (one continuous soundbite)")
+                        continue
+                    spk = {ctx.by_id[u].get("speaker") for u in uids}
+                    if len(spk) > 1:
+                        cerr.append(f"{bw}: units {uids} mix speakers; use one beat per speaker")
+                        continue
+                    shaky = [u for u in uids if ctx.by_id[u].get("timing_uncertain")]
+                    if shaky:
+                        cerr.append(
+                            f"{bw}: units {shaky} were not clearly heard in the audio (timing uncertain); "
+                            "pick other units"
+                        )
+                        continue
+                    w0, w1 = ctx.by_id[uids[0]]["w0"], ctx.by_id[uids[-1]]["w1"]
+                    if b.get("start_at"):
+                        k = _find_phrase(ctx.words, w0, w1, _str(b["start_at"]), False)
+                        if k is None:
+                            cerr.append(f"{bw}: start_at {b['start_at']!r} not found in {uids}; copy words exactly")
+                            continue
+                        w0 = k
+                    if b.get("end_at"):
+                        k = _find_phrase(ctx.words, w0, w1, _str(b["end_at"]), True)
+                        if k is None:
+                            cerr.append(f"{bw}: end_at {b['end_at']!r} not found in {uids} after start_at")
+                            continue
+                        w1 = k
+                    w0, w1 = _trim_fillers(ctx.words, w0, w1)
+                    if role == "hook" or not beats_out:  # an opening bite never starts on "but"/"and"/"so"
+                        k = w0
+                        while k < w1 - 2 and (norm_token(ctx.words[k]["text"]) in _CONJ or ctx.words[k].get("filler")):
+                            k += 1
+                        if k != w0:
+                            w0, w1 = _trim_fillers(ctx.words, k, w1)
+                    dur = span_duration(ctx.words, w0, w1, cfg["edit"])
+                    text = _spoken(ctx.words, w0, w1)
+                    beats_out.append(
+                        {
+                            "type": "sot",
+                            "role": role,
+                            "units": uids,
+                            "w0": w0,
+                            "w1": w1,
+                            "text": text,
+                            "speaker": spk.pop(),
+                            "dur": round(dur, 2),
+                            "src_start": ctx.words[w0]["start"],
+                        }
+                    )
+                    if role == "hook" and dur > float(cfg["edit"]["hook_max_s"]):
+                        j = _hook_trim(ctx, w0, w1, float(cfg["edit"]["hook_max_s"]))
+                        if j is not None:  # end the hook at its last clause break that fits
+                            b_ = beats_out[-1]
+                            b_["w1"] = j
+                            b_["dur"] = round(span_duration(ctx.words, w0, j, cfg["edit"]), 2)
+                            b_["text"] = _spoken(ctx.words, w0, j)
+                            b_["hook_trimmed"] = True
+                            dur = b_["dur"]
+                        else:
+                            soft_pre.append(
+                                f"{bw}: hook soundbite is {dur:.1f}s; trim it to <= "
+                                f"{cfg['edit']['hook_max_s']}s with end_at (or start_at)"
+                            )
+                    total += dur
+                elif btype == "vo":
+                    if mode == "soundbite":
+                        cerr.append(
+                            f"{bw}: no VO in this cut"
+                            + (f" (a {ctx.fmt} video: use the speakers' own words)" if not fr["vo"] else "")
+                        )
+                    text = re.sub(r"\s+", " ", _str(b.get("text"))).strip()
+                    if not text:
+                        cerr.append(f"{bw}: VO text is empty")
+                        continue
+                    nw = len(text.split())
+                    if nw > int(cfg["vo"]["max_line_words"]):
+                        cerr.append(f"{bw}: VO line has {nw} words; max {cfg['vo']['max_line_words']} (split it)")
+                    raw_src = b.get("sources") or []
+                    if isinstance(raw_src, str):
+                        raw_src = re.split(r"[,\s]+", raw_src)
+                    srcs = [_str(x).split(":")[-1].strip() for x in raw_src if _str(x).strip()]
+                    bad = [x for x in srcs if ctx.source_text(x) is None]
+                    if bad:
+                        cerr.append(f"{bw}: unknown sources {bad}")
+                    if not srcs:
+                        cerr.append(f"{bw}: cite the story sentence (sNNN) or unit (uNNN) behind this VO line")
+                    miss = untraced_numbers(text, [ctx.source_text(x) or "" for x in srcs])
+                    if miss["untraced"]:
+                        cerr.append(f"{bw}: VO numbers {miss['untraced']} are not in its cited sources {srcs}")
+                    dur = nw / wps + 0.3
+                    vid = f"vo{sum(1 for x in beats_out if x['type'] == 'vo') + 1}"
+                    beats_out.append(
+                        {
+                            "type": "vo",
+                            "role": role,
+                            "id": vid,
+                            "text": text,
+                            "sources": srcs,
+                            "dur": round(dur, 2),
+                            "words": nw,
+                        }
+                    )
+                    if nw < 5:
+                        soft_pre.append(f"{bw}: a VO line under 5 words is a voice switch for nothing; merge it")
+                    total += dur
+                else:
+                    cerr.append(f"{bw}: type must be 'sot' or 'vo'")
+            if not beats_out:
+                errs += [*cerr, f"{where}: no usable beats"]
+                continue
+            total += _finish_on_sentence(beats_out, ctx, where, cerr, soft_pre)
+            # craft problems: sent back for repair, but never the reason a cut is dropped
+            csoft = soft_pre + _flow_issues(where, beats_out)
+            switches = sum(1 for a, b2 in itertools.pairwise(beats_out) if {a["type"], b2["type"]} == {"sot", "vo"})
+            allowed = round(fr["max_voice_switches"] * max(1.0, target / 30.0))
+            if fr["vo"] and switches > allowed:
+                csoft.append(
+                    f"{where}: the voice switches {switches} times between VO and soundbites (max {allowed} "
+                    f"for {target}s); group VO lines together"
+                )
+            if beats_out[0]["role"] != "hook":
+                cerr.append(f"{where}: the first beat must have role 'hook'")
+            if not (target * (1 - tol) <= total <= target * (1 + tol)):
+                msg = (
+                    f"{where}: estimated {total:.1f}s but target is {target}s (allowed "
+                    f"{target * (1 - tol):.0f}-{target * (1 + tol):.0f}s); "
+                    + _duration_hint(ctx, beats_out, total, target)
+                )
+                # a near miss still makes a usable cut; far off is a different video
+                (csoft if abs(total - target) <= target * tol * 1.75 else cerr).append(msg)
+            # graphics are optional: a bad one is dropped (and sent back in the repair round), never the cut
+            ovs, csoft_ov = [], []
+            ov_in = cut.get("overlays") if isinstance(cut.get("overlays"), list) else []
+            for oi, o in enumerate(ov_in):
+                ow = f"{where} overlay {oi}"
+                probs = _overlay_problems(o, beats_out, ctx, hook_title_ok)
+                if probs is None:  # e.g. a title card in a format that doesn't use one
+                    continue
+                if probs:
+                    csoft_ov += [f"{ow}: {x} (graphic dropped)" for x in probs]
+                    continue
+                t = o["type"]
+                beat = _int(o.get("beat", 0), -1)
+                raw_src = o.get("sources") or []
+                if isinstance(raw_src, str):
+                    raw_src = re.split(r"[,\s]+", raw_src)
+                srcs = [_str(x).split(":")[-1].strip() for x in raw_src if _str(x).strip()]
+                o2 = {
+                    k: (_str(v) if k in ("text", "value", "label", "speaker") else v)
+                    for k, v in o.items()
+                    if k != "sources"
+                }
+                if t == "lower_third":
+                    o2["speaker"] = beats_out[beat].get("speaker")
+                ovs.append({**o2, "beat": beat, "sources": srcs})
+            csoft += csoft_ov
+            if hook_title_ok and fr["hook_title"] and not any(o["type"] == "hook_text" for o in ovs):
+                csoft.append(f"{where}: add a hook_text overlay (muted viewers)")
+            social = cut.get("social") if isinstance(cut.get("social"), dict) else {}
+            tags = (
+                social.get("hashtags")
+                if isinstance(social.get("hashtags"), list)
+                else [x for x in re.split(r"[\s,]+", _str(social.get("hashtags"))) if x]
+            )
+            titles = (
+                social.get("title_options")
+                if isinstance(social.get("title_options"), list)
+                else ([_str(social.get("title_options"))] if social.get("title_options") else [])
+            )
+            errs += cerr + csoft
+            cuts.append(
+                {
+                    "schema": "s2s-cut/1",
+                    "id": cid,
+                    "angle": aid,
+                    "title": _str(ang.get("title")),
+                    "why": _str(ang.get("why")),
+                    "target_s": target,
+                    "mode": mode,
+                    "format": ctx.fmt,
+                    "estimate_s": round(total, 1),
+                    "beats": beats_out,
+                    "overlays": ovs,
+                    "social": {
+                        "caption": _str(social.get("caption")),
+                        "hashtags": [_str(x) for x in tags],
+                        "title_options": [_str(x) for x in titles],
+                        "cover_text": _str(social.get("cover_text")),
+                    },
+                    "_errors": cerr,
+                    "_soft": csoft,
+                }
+            )
+    return cuts, errs, angles_out
+
+
+def _overlay_problems(o, beats_out: list[dict], ctx: Ctx, hook_title_ok: bool) -> list[str] | None:
+    """What is wrong with one planned graphic ([] = fine, None = silently not used)."""
+    if not isinstance(o, dict):
+        return ["must be an object"]
+    t = o.get("type")
+    if t not in OVERLAYS:
+        return [f"type must be one of {sorted(OVERLAYS)}"]
+    if t == "hook_text" and not hook_title_ok:
+        return None
+    beat = _int(o.get("beat", 0), -1)
+    if not 0 <= beat < len(beats_out):
+        return [f"beat {o.get('beat')!r} out of range (0-{len(beats_out) - 1})"]
+    raw_src = o.get("sources") or []
+    if isinstance(raw_src, str):
+        raw_src = re.split(r"[,\s]+", raw_src)
+    srcs = [_str(x).split(":")[-1].strip() for x in raw_src if _str(x).strip()]
+    text = _str(o.get("text")).strip()
+    n = len(text.split())
+    limits = {
+        "subject": (1, 6, "subject must be 1-6 words (what is on screen, e.g. '2026 Honda Accord')"),
+        "hook_text": (1, 7, "hook_text must be 1-7 words"),
+        "label": (1, 3, "label must be 1-3 words"),
+        "context": (1, 14, "context must be 1-14 words"),
+    }
+    if t in limits and not limits[t][0] <= n <= limits[t][1]:
+        return [limits[t][2]]
+    if t == "stat":
+        text = f"{_str(o.get('value'))} {_str(o.get('label'))}".strip()
+        if not numbers_in(_str(o.get("value"))):
+            return ["stat value must contain a number (use stat only when a number carries the story)"]
+    if t == "lower_third":
+        bt = beats_out[beat]
+        if bt["type"] != "sot":
+            return [f"a lower third must sit on a soundbite beat (beat {beat} is {bt['type']})"]
+        same = _str(o.get("speaker")).strip().lower() == _str(bt.get("speaker")).strip().lower() or (
+            speaker_info(o.get("speaker"), ctx.brand) is not None
+            and speaker_info(o.get("speaker"), ctx.brand) is speaker_info(bt.get("speaker"), ctx.brand)
+        )
+        if o.get("speaker") and not same:
+            return [f"lower third names {o['speaker']!r} but beat {beat} is {bt.get('speaker')!r} speaking"]
+        return []
+    out = []
+    if not srcs:
+        out.append("cite sources for on-screen text")
+    bad = [x for x in srcs if ctx.source_text(x) is None]
+    if bad:
+        out.append(f"unknown sources {bad}")
+    miss = untraced_numbers(text, [ctx.source_text(x) or "" for x in srcs])
+    if miss["untraced"]:
+        # models often cite the unit next to the right one: look in this cut's soundbites and their neighbours
+        near: list[str] = []
+        for b in beats_out:
+            if b["type"] != "sot":
+                continue
+            for u in b["units"]:
+                k = ctx.index.get(u) if getattr(ctx, "index", None) else None
+                for j in [k - 1, k, k + 1] if k is not None else []:
+                    if 0 <= j < len(ctx.units) and ctx.units[j]["id"] not in near:
+                        near.append(ctx.units[j]["id"])
+        hit = [u for u in near if not untraced_numbers(text, [ctx.source_text(u) or ""])["untraced"]]
+        if hit:
+            o["sources"] = hit[:1]
+        else:
+            out.append(f"numbers {miss['untraced']} not found in cited sources {srcs}")
+    return out
+
+
+def _hook_trim(ctx: Ctx, w0: int, w1: int, max_s: float) -> int | None:
+    """Last word of a long hook where it can stop: a sentence or clause break (or a pause) inside max_s,
+    at least 2.5 s in, and not right before a word that would qualify it ("but", "unless", "not")."""
+    from .editorial import COND
+    from .textnorm import NEGATIONS, QUALIFIERS
+
+    words = ctx.words
+    best = None
+    for j in range(w0 + 3, w1):
+        d = span_duration(words, w0, j, ctx.cfg["edit"])
+        if d > max_s:
+            break
+        if d < 2.5:
+            continue
+        brk = re.search(r"[.!?,;:]$", words[j]["text"]) or words[j + 1]["start"] - words[j]["end"] >= 0.3
+        nxt = norm_token(words[j + 1]["text"])
+        if (
+            brk
+            and nxt not in QUALIFIERS
+            and nxt not in NEGATIONS
+            and nxt not in COND
+            and norm_token(words[j]["text"]) not in _END_STOP
+        ):
+            score = (2 if re.search(r"[.!?]$", words[j]["text"]) else 1, d)
+            if best is None or score > best[0]:
+                best = (score, j)
+    return best[1] if best else None
+
+
+def _punctuated(words: list[dict]) -> bool:
+    if not words:
+        return False
+    n = sum(1 for w in words if re.search(r"[.!?]$", w.get("text", "")))
+    return n >= max(2, len(words) // 40)
+
+
+def _finish_on_sentence(beats: list[dict], ctx: Ctx, where: str, cerr: list[str], soft: list[str]) -> float:
+    """The last soundbite must finish its thought: extend it to the end of its sentence (up to 3 s, same
+    speaker). If ASR punctuation gives no sentence end nearby, a bite that ends on a complete phrase
+    (a pause or the speaker stopping) is accepted with a note; one that ends on a dangling word
+    ("the", "of", "and"...) is rejected. Returns the added duration."""
+    if not beats or beats[-1]["type"] != "sot" or not _punctuated(ctx.words):
+        return 0.0
+    b = beats[-1]
+    words = ctx.words
+    if re.search(r"[.!?][\"')\]]*$", words[b["w1"]]["text"]):
+        return 0.0
+    j = b["w1"]
+    while (
+        j + 1 < len(words)
+        and words[j + 1].get("speaker") == words[b["w1"]].get("speaker")
+        and words[j + 1]["end"] - words[b["w1"]]["end"] <= 3.0
+    ):
+        j += 1
+        if re.search(r"[.!?][\"')\]]*$", words[j]["text"]):
+            old = b["dur"]
+            b["w1"] = j
+            b["dur"] = round(span_duration(words, b["w0"], j, ctx.cfg["edit"]), 2)
+            b["text"] = _spoken(words, b["w0"], j)
+            b["extended_to_sentence_end"] = True
+            return b["dur"] - old
+    tail = " ".join(w["text"] for w in words[max(b["w0"], b["w1"] - 4) : b["w1"] + 1])
+    last = norm_token(words[b["w1"]]["text"])
+    nxt = words[b["w1"] + 1] if b["w1"] + 1 < len(words) else None
+    gap = (nxt["start"] - words[b["w1"]]["end"]) if nxt else 9.0
+    raw_last = words[b["w1"]]["text"].strip()
+    dangling = (
+        last in _DANGLING
+        or (last.endswith("'s") and last != "it's")
+        or _neg(last)
+        or raw_last.endswith("-")
+        or raw_last in ("-", "--", "—")
+    )  # a cut-off word ("f-")
+    if dangling:  # step back to the last phrase end inside the bite (at most 4 s back)
+        for j in range(b["w1"] - 1, b["w0"] + 2, -1):
+            if words[b["w1"]]["end"] - words[j]["end"] > 4.0:
+                break
+            lj = norm_token(words[j]["text"])
+            if words[j]["text"].strip().endswith("-") or not lj:
+                continue
+            ok_end = re.search(r"[.!?,;:]$", words[j]["text"]) or words[j + 1]["start"] - words[j]["end"] >= 0.3
+            if ok_end and lj not in _DANGLING and not _neg(lj) and norm_token(words[j + 1]["text"]) not in _CONJ_QUAL:
+                old, old_last = b["dur"], words[b["w1"]]["text"]
+                b["w1"] = j
+                b["dur"] = round(span_duration(words, b["w0"], j, ctx.cfg["edit"]), 2)
+                b["text"] = _spoken(words, b["w0"], j)
+                b["trimmed_to_phrase_end"] = True
+                soft.append(
+                    f"{where}: the last soundbite ended on {old_last!r}; trimmed back to "
+                    f'"...{" ".join(w["text"] for w in words[max(b["w0"], j - 4) : j + 1])}"'
+                )
+                return b["dur"] - old
+    if dangling:
+        cerr.append(
+            f'{where}: the cut ends mid-sentence ("...{tail}"); end the last soundbite where a sentence '
+            "ends (or pick a different button)"
+        )
+    elif gap < 0.35 and nxt.get("speaker") == words[b["w1"]].get("speaker"):
+        soft.append(
+            f'{where}: the last soundbite may stop mid-sentence ("...{tail}"); prefer ending where a sentence ends'
+        )
+    return 0.0
+
+
+_CONJ = {"but", "and", "so", "because", "or", "plus", "also", "then"}
+_CONJ_QUAL = {"but", "unless", "except", "although", "though", "however", "only", "until", "not", "never"}
+
+
+def _flow_issues(where: str, beats: list[dict]) -> list[str]:
+    """A hook that opens on a conjunction, and VO that just restates the soundbite beside it."""
+    out = []
+    for i, b in enumerate(beats):
+        if b["type"] == "sot" and b["role"] == "hook":
+            first = norm_token((b["text"].split() or [""])[0])
+            if first in _CONJ:
+                out.append(f"{where} beat {i}: the hook opens on {first!r}; start the bite after it (start_at)")
+        if b["type"] != "vo":
+            continue
+        hit = None
+        for sent in split_sentences(b["text"]) or [b["text"]]:
+            vs = _gist(sent)
+            if len(vs) < 4:
+                continue
+            for j in (i - 1, i + 1):
+                if (
+                    0 <= j < len(beats)
+                    and beats[j]["type"] == "sot"
+                    and len(vs & _gist(beats[j]["text"])) / len(vs) >= 0.5
+                ):
+                    hit = j
+                    break
+            if hit is not None:
+                break
+        if hit is not None:
+            out.append(
+                f"{where} beat {i}: this VO repeats the soundbite in beat {hit}; VO must add what the "
+                "subject doesn't say (context or a fact from the story, a transition) or be dropped"
+            )
+    return out
+
+
+def _gist(text: str) -> set:
+    """Content stems with numbers normalized, so '240' and 'two hundred forty' match."""
+    from .textnorm import NUMWORDS
+
+    words = {t for t in content_stems(text) if t not in NUMWORDS and not re.match(r"^\d", t)}
+    return words | {f"#{n:g}" for n in numbers_in(text)}
+
+
+def _plan_score(result) -> float:
+    cuts = result[0]
+    good = [c for c in cuts if not c["_errors"]]
+    return 10 * len(good) - sum(len(c.get("_soft") or []) for c in good)
+
+
+def _duration_hint(ctx: Ctx, beats: list[dict], total: float, target: int) -> str:
+    """Concrete fix for the model: which unused units would fill the gap, or which beats to cut."""
+    if total < target:
+        need = target - total
+        used = {u for b in beats if b["type"] == "sot" for u in b["units"]}
+        nov = (ctx.nov or {}).get("units", {})
+        cands = [
+            u
+            for u in ctx.units
+            if u["id"] not in used and not u.get("reporter") and u["n_content"] >= 3 and not u.get("timing_uncertain")
+        ]
+        scores = getattr(ctx, "scores", {})
+        cands.sort(key=lambda u: (nov.get(u["id"], {}).get("label") != "new", -scores.get(u["id"], 0)))
+        # presenter/montage keep the speaker's order: first offer the sentence after (or before) a chosen bite
+        ext, got = [], 0.0
+        if not format_rules(ctx.fmt)["reorder_body"] or not format_rules(ctx.fmt)["vo"]:
+            idx = getattr(ctx, "index", {}) or {}
+            for bi, b in enumerate(beats):
+                if b["type"] != "sot" or got >= need:
+                    continue
+                k = idx.get(b["units"][-1])
+                nxt = ctx.units[k + 1] if k is not None and k + 1 < len(ctx.units) else None
+                if (
+                    nxt
+                    and nxt["id"] not in used
+                    and nxt.get("speaker") == b.get("speaker")
+                    and not nxt.get("timing_uncertain")
+                    and nxt["id"] in {u["id"] for u in cands}
+                ):
+                    d = nxt.get("dur_tight", nxt["dur"])
+                    ext.append(f"beat {bi} + {nxt['id']} ({d:.1f}s)")
+                    used.add(nxt["id"])
+                    got += d
+        pick = []
+        for u in cands:
+            if got >= need:
+                break
+            if u["id"] in used:
+                continue
+            d = u.get("dur_tight", u["dur"])
+            pick.append(f"{u['id']} ({d:.1f}s)")
+            got += d
+        vo_ok = format_rules(ctx.fmt)["vo"] and (ctx.cfg.get("plan") or {}).get("mode", "auto") != "soundbite"
+        parts = []
+        if ext:
+            parts.append("extend soundbites into the next sentence: " + ", ".join(ext[:4]))
+        if pick:
+            parts.append("add soundbites such as " + ", ".join(pick[:6]) + (" or more VO lines" if vo_ok else ""))
+        return f"about {need:.0f}s short: " + "; or ".join(parts or ["add soundbites"]) + "; keep beats in source order"
+    over = total - target
+    longest = sorted((b for b in beats), key=lambda b: -b["dur"])[:3]
+    return f"about {over:.0f}s too long: drop or trim (end_at/start_at) beats such as " + ", ".join(
+        f"beat {beats.index(b)} ({b['dur']:.1f}s)" for b in longest
+    )
+
+
+def safe_normalize(data, ctx):
+    try:
+        return normalize(data, ctx)
+    except Exception as e:  # never let malformed model output crash the stage
+        return [], [f"plan structure invalid ({type(e).__name__}: {e}); follow the schema exactly"], []
+
+
+# ------------------------------------------------------------------ entry
+def feasible_targets(ctx: Ctx) -> tuple[list[int], str]:
+    """Drop targets the video can't fill with soundbites (always keep the shortest)."""
+    p = ctx.cfg["plan"]
+    targets = sorted({int(t) for t in p["targets"]})
+    mode = p.get("mode", "auto")
+    if mode == "vo" or not targets:
+        return targets, ""
+    sot_share = 1.0 if mode == "soundbite" else 0.7
+    avail = sum(
+        u.get("dur_tight", u["dur"])
+        for u in ctx.units
+        if u["n_content"] >= 3 and not u.get("reporter") and not u.get("timing_uncertain")
+    )
+    limit = float(p.get("max_speech_share", p.get("max_interview_share", 0.6))) * avail
+    keep = [t for t in targets if sot_share * t <= limit] or targets[:1]
+    skipped = [t for t in targets if t not in keep]
+    note = f"skipped {skipped}s cuts: the video has about {avail:.0f}s of usable soundbites" if skipped else ""
+    return keep, note
+
+
+def make_plan(ctx: Ctx) -> dict:
+    keep, skip_note = feasible_targets(ctx)
+    if skip_note:
+        log(f"  {skip_note}")
+        ctx.cfg = {**ctx.cfg, "plan": {**ctx.cfg["plan"], "targets": keep}}
+    result = _make_plan(ctx)
+    if skip_note:
+        result["warnings"] = [skip_note, *list(result.get("warnings") or [])]
+    return result
+
+
+def _make_plan(ctx: Ctx) -> dict:
+    cfg = ctx.cfg
+    nw = float(cfg["plan"]["novelty_weight"])
+    scores = {
+        u["id"]: hook_score(u, ctx.novelty(u["id"]) if ctx.story else None, nw if ctx.story else 0.0) for u in ctx.units
+    }
+    ctx.scores = scores
+    fallback_reason = ""
+    if ctx.llm is not None and ctx.llm.available:
+        system, user = plan_prompt(ctx.units, ctx.nov, ctx.story, cfg, scores, speakers_line(ctx), ctx.fmt)
+        data = None
+        try:
+            data = ctx.llm.json(
+                "plan",
+                system,
+                user,
+                validate=lambda d: safe_normalize(d, ctx)[1],
+                score=lambda d: _plan_score(safe_normalize(d, ctx)),
+            )
+        except LLMError as e:
+            data = getattr(e, "data", None)
+            fallback_reason = str(e)
+        if data is not None:
+            cuts, errs, angles = safe_normalize(data, ctx)
+            good = [c for c in cuts if not c["_errors"]]
+            if good:
+                dropped = [c["id"] for c in cuts if c["_errors"]]
+                for c in good:
+                    c.pop("_errors", None)
+                    notes = c.pop("_soft", None)
+                    if notes:
+                        c["plan_notes"] = notes
+                warn = errs + ([f"dropped invalid cuts {dropped}"] if dropped else [])
+                if dropped:
+                    log(f"  kept {len(good)} valid model cuts, dropped {dropped}")
+                return {"source": "llm", "angles": angles, "cuts": good, "warnings": warn, "raw": data}
+        log(f"  planner LLM produced no usable cuts ({fallback_reason[:200]}); using the rules-only planner")
+    data = heuristic_plan(ctx, scores)
+    cuts, errs, angles = safe_normalize(data, ctx)
+    for c in cuts:
+        c.pop("_errors", None)
+        c.pop("_soft", None)
+    return {
+        "source": "heuristic",
+        "angles": angles,
+        "cuts": cuts,
+        "warnings": errs,
+        "raw": data,
+        "fallback_reason": fallback_reason,
+    }
+
+
+def speakers_line(ctx: Ctx) -> str:
+    parts = []
+    for s in ctx.speakers:
+        info = speaker_info(s, ctx.brand)
+        if info:
+            parts.append(
+                f"{s} = {info.get('name')} ({info.get('title', '')})"
+                + (" [reporter]" if info.get("is_reporter") else "")
+            )
+        else:
+            parts.append(f"{s} = unnamed")
+    return "; ".join(parts) or "single unlabeled speaker"
+
+
+# ------------------------------------------------------------------ rules-only planner
+_END_STOP = {
+    "the",
+    "a",
+    "an",
+    "our",
+    "of",
+    "to",
+    "in",
+    "at",
+    "for",
+    "with",
+    "and",
+    "but",
+    "your",
+    "my",
+    "is",
+    "was",
+    "that",
+    "which",
+    "we",
+    "i",
+    "it",
+    "their",
+    "his",
+    "her",
+    "on",
+    "by",
+    "from",
+}
+# a sentence can't stop on these ("...charge it kind of as", "...the best part is the")
+_DANGLING = (
+    _END_STOP
+    | {
+        "as",
+        "so",
+        "like",
+        "than",
+        "or",
+        "if",
+        "because",
+        "about",
+        "into",
+        "kind",
+        "sort",
+        "gonna",
+        "going",
+        "wanna",
+        "want",
+        "just",
+        "really",
+        "very",
+        "more",
+        "most",
+        "are",
+        "were",
+        "be",
+        "been",
+        "have",
+        "has",
+        "had",
+        "will",
+        "would",
+        "can",
+        "could",
+        "should",
+        "this",
+        "these",
+        "those",
+        "you're",
+        "they're",
+        "we're",
+        "i'm",
+        "it's",
+        "that's",
+        "there's",
+        "here's",
+        "what's",
+        "where",
+        "when",
+        "how",
+        "why",
+        "what",
+        "who",
+        "our",
+        "its",
+        "an",
+        "some",
+        "any",
+        "every",
+        "each",
+        "no",
+        "not",
+        "quite",
+        "pretty",
+        "super",
+        "even",
+        "also",
+        "then",
+        "plus",
+        "get",
+        "got",
+        "gets",
+    }
+) - {"it", "that", "which"}
+
+
+def _neg(t: str) -> bool:
+    from .textnorm import NEGATIONS
+
+    return t in NEGATIONS or t.endswith("n't") or t in ("unless", "except", "only")
+
+
+def _hook_text(u: dict) -> str:
+    ws = [w for w in u["clean"].split() if norm_token(w) not in FILLERS]
+    while len(ws) > 4 and norm_token(ws[0]) in ("and", "so", "but", "well", "yeah", "look", "honestly", "frankly"):
+        ws = ws[1:]
+    # never cut through a number: if the 7-word prefix ends inside one, slide the window to end after it
+    norm = [norm_token(w) for w in ws]
+    run_end = None
+    for k, t in enumerate(norm[:12]):
+        if _is_num(t) and (k + 1 >= len(norm) or not _is_num(norm[k + 1])):
+            run_end = k
+            if any(_is_num(x) for x in norm[max(0, k - 1) : k + 1]) and k >= 6:
+                break
+    if run_end is not None and run_end >= 6:
+        end = min(len(ws), run_end + 2)  # keep the noun after the number ("4,000 units")
+        start = max(0, end - 7)
+        if any(_neg(t) for t in norm[:start]):
+            ws = ws[: min(len(ws), 12)]  # never slide past a negation ("will not tow more than...")
+        else:
+            ws = ws[start:end]
+    out = []
+    limit = 9 if any(_neg(norm_token(w)) for w in ws[:9]) else 7
+    for w in ws:
+        out.append(w)
+        if len(out) >= limit or (len(out) >= 4 and re.search(r"[,.;:!?]$", w)):
+            break
+    # never end inside a number: finish it (up to 12 words) or stop before it
+    k = len(out)
+    while k < len(ws) and out and _is_num(norm_token(out[-1])) and _is_num(norm_token(ws[k])) and len(out) < 12:
+        out.append(ws[k])
+        k += 1
+    if out and k < len(ws) and _is_num(norm_token(out[-1])) and _is_num(norm_token(ws[k])):
+        while out and _is_num(norm_token(out[-1])):
+            out.pop()
+    elif out and _is_num(norm_token(out[-1])) and k < len(ws) and len(out) < 12 and not _is_num(norm_token(ws[k])):
+        out.append(ws[k])  # the unit after the number ("pounds")
+    while len(out) > 3 and norm_token(out[-1]) in _END_STOP:
+        out.pop()
+    return re.sub(r"[,;:]$", "", " ".join(out)).rstrip(".")
+
+
+_NUMWORD = set(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred "
+    "thousand million billion point minus".split()
+)
+
+
+def _is_num(t: str) -> bool:
+    if re.match(r"^[$\d][\d.,%$-]*$", t):
+        return True
+    parts = [x for x in t.split("-") if x]
+    return bool(parts) and all(x in _NUMWORD - {"minus"} for x in parts)
+
+
+def _stat_from(u: dict) -> dict | None:
+    """Rules-only stat card: the first number in the unit plus the 1-2 words after it as its label."""
+    toks = u["clean"].split()
+    norm = [norm_token(t) for t in toks]
+    i = next((k for k, t in enumerate(norm) if _is_num(t) and t != "point"), None)
+    if i is None:
+        return None
+    j = i
+    while j < len(norm) and (_is_num(norm[j]) or (norm[j] == "and" and j + 1 < len(norm) and _is_num(norm[j + 1]))):
+        j += 1
+    phrase = " ".join(toks[i:j])
+    vals = numbers_in(phrase, significant=True)
+    if not vals:
+        return None
+    v = vals[0]
+    neg = i > 0 and norm[i - 1] == "minus"
+    value = ("-" if neg else "") + (f"{int(v):,}" if float(v).is_integer() else f"{v:g}")
+    nxt = norm[j] if j < len(norm) else ""
+    if "$" in phrase or nxt in ("dollars", "dollar"):
+        value = "$" + value.lstrip("$")
+        j += 1 if nxt in ("dollars", "dollar") else 0
+    elif nxt == "percent" or phrase.endswith("%"):
+        value = value.rstrip("%") + "%"
+        j += 1 if nxt == "percent" else 0
+    label = " ".join(
+        t.strip(".,;:!?").lower() for t in toks[j : j + 2] if norm_token(t) and norm_token(t) not in _END_STOP
+    )[:24]
+    if not label and not value.startswith("$") and not value.endswith("%"):
+        return None
+    return {"type": "stat", "value": value, "label": label, "sources": [u["id"]]}
+
+
+def heuristic_plan(ctx: Ctx, scores: dict) -> dict:
+    cfg = ctx.cfg
+    p, e = cfg["plan"], cfg["edit"]
+    fr = format_rules(ctx.fmt)
+    mode_req = p["mode"] if fr["vo"] else "soundbite"
+    wps = float(cfg["vo"]["words_per_second"])
+    tol = float(p["duration_tolerance"])
+    usable = [
+        u
+        for u in ctx.units
+        if u["n_content"] >= 3
+        and not u.get("reporter")
+        and ((ctx.nov or {}).get("units", {}).get(u["id"], {}).get("label") not in ("quoted",))
+    ]
+    hooks = sorted([u for u in usable if 1.2 <= u["dur"] <= float(e["hook_max_s"])], key=lambda u: -scores[u["id"]])
+    if ctx.fmt == "presenter" and hooks:
+        # a presenter's opening line names the subject: use it unless it's weak
+        cut_off = sorted(scores[u["id"]] for u in hooks)[len(hooks) // 2]
+        early = [
+            u for u in usable if 1.2 <= u["dur"] <= float(e["hook_max_s"]) and u["start"] <= usable[0]["start"] + 15
+        ]
+        opener = next((u for u in early if scores[u["id"]] >= cut_off), None)
+        if opener:
+            hooks = [opener] + [h for h in hooks if h is not opener]
+    angles, used_hooks = [], []
+    for ai in range(int(p["angles"])):
+        hook = next((h for h in hooks if all(abs(h["start"] - x["start"]) > 25 for x in used_hooks)), None) or next(
+            (h for h in hooks if h not in used_hooks), None
+        )
+        if not hook:
+            break
+        used_hooks.append(hook)
+        cuts = []
+        for target in p["targets"]:
+            mode = mode_req if mode_req != "auto" else ("vo_sot" if ctx.story else "soundbite")
+            beats = []
+            total = 0.0
+            ovs = [{"type": "hook_text", "text": _hook_text(hook), "sources": [hook["id"]]}] if fr["hook_title"] else []
+            if mode != "vo":
+                beats.append({"type": "sot", "role": "hook", "units": [hook["id"]]})
+                total += span_duration(ctx.words, hook["w0"], hook["w1"], e)
+            vo_lines = _story_vo(ctx, cfg) if mode in ("vo_sot", "vo") else []
+            if mode == "vo":
+                for i, (txt, sid) in enumerate(vo_lines):
+                    d = len(txt.split()) / wps + 0.3
+                    if total + d > target * (1 + tol * 0.8):
+                        break
+                    beats.append({"type": "vo", "role": "hook" if i == 0 else "context", "text": txt, "sources": [sid]})
+                    total += d
+            else:
+                if vo_lines:
+                    txt, sid = vo_lines[0]
+                    beats.append({"type": "vo", "role": "context", "text": txt, "sources": [sid]})
+                    total += len(txt.split()) / wps + 0.3
+                body = sorted(
+                    [
+                        u
+                        for u in usable
+                        if u["id"] != hook["id"]
+                        and u["dur"] <= 14
+                        and (fr["reorder_body"] or u["start"] > hook["start"])
+                    ],
+                    key=lambda u: -scores[u["id"]],
+                )
+                chosen = []
+                for u in body:
+                    d = span_duration(ctx.words, u["w0"], u["w1"], e)
+                    if total + d > target * (1 + tol * 0.8):
+                        continue
+                    chosen.append(u)
+                    total += d
+                    if total >= target * (1 - tol * 0.5):
+                        break
+                chosen.sort(key=lambda u: u["start"])
+                for k, u in enumerate(chosen):
+                    beats.append(
+                        {"type": "sot", "role": "payoff" if k == len(chosen) - 1 else "evidence", "units": [u["id"]]}
+                    )
+                stat_src = next((u for u in [hook, *chosen] if u["numbers"]), None)
+                if stat_src:
+                    st = _stat_from(stat_src)
+                    if st:
+                        bidx = next((i for i, b in enumerate(beats) if b.get("units") == [stat_src["id"]]), 0)
+                        ovs.append({**st, "beat": bidx})
+                first_sot = next((i for i, b in enumerate(beats) if b["type"] == "sot"), None)
+                spk = hook.get("speaker")
+                if first_sot is not None and spk and speaker_info(spk, ctx.brand):
+                    ovs.append({"type": "lower_third", "beat": first_sot, "speaker": spk})
+            if len(beats) < 2 and mode != "vo":
+                continue
+            stems = [s for s in content_stems(hook["clean"]) if len(s) > 3][:2]
+            tags = list(ctx.brand.get("hashtags") or []) + ["#" + s.capitalize() for s in stems]
+            ht = _hook_text(hook)
+            cuts.append(
+                {
+                    "target_s": target,
+                    "mode": mode,
+                    "beats": beats,
+                    "overlays": ovs,
+                    "social": {
+                        "caption": f"{ht}. "
+                        + (
+                            f"More in our story: {ctx.story.get('title')}"
+                            if ctx.story and ctx.story.get("title")
+                            else ""
+                        ),
+                        "hashtags": tags[:5],
+                        "title_options": [ht],
+                    },
+                }
+            )
+        angles.append(
+            {
+                "id": f"a{ai + 1}",
+                "title": _hook_text(hook),
+                "why": f"rules-based: highest-scoring opener {hook['id']} (no LLM)",
+                "cuts": cuts,
+            }
+        )
+    return {"angles": angles}
+
+
+def _story_vo(ctx: Ctx, cfg: dict) -> list[tuple[str, str]]:
+    """Rules-only VO: the story's own sentences, trimmed to the line limit (always cited)."""
+    out = []
+    maxw = int(cfg["vo"]["max_line_words"])
+    for s in [x for x in (ctx.story or {}).get("sentences", []) if not x.get("headline")][:12]:
+        t = s["text"]
+        if '"' in t:
+            continue
+        parts = split_sentences(t)
+        t = parts[0] if parts else t
+        ws = t.split()
+        if len(ws) > maxw:
+            cut_at = max((i for i, w in enumerate(ws[:maxw]) if w.endswith(",")), default=maxw - 1)
+            t = " ".join(ws[: cut_at + 1]).rstrip(",") + "."
+        out.append((t, s["id"]))
+    return out

@@ -1,0 +1,298 @@
+{
+ "adjudicate": {
+  "units": [
+   {
+    "id": "u003",
+    "in_story": "partly",
+    "story_ref": "s002",
+    "what_is_new": "today's 30-minute frequency"
+   }
+  ]
+ },
+ "plan": [
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "The start date depends on hiring",
+     "why": "The story says service starts in March; it doesn't say the agency is 11 drivers short (u009, u010 NEW).",
+     "cuts": [
+      {
+       "target_s": 20,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u009"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "tension",
+         "units": [
+          "u099"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u012"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u013"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "hook_text",
+         "text": "Still short 11 of 32 drivers",
+         "sources": [
+          "u009"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "DANA"
+        },
+        {
+         "type": "stat",
+         "beat": 2,
+         "value": "8 weeks",
+         "label": "to train a driver",
+         "sources": [
+          "u012"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "Riverton's bigger bus plan has a catch: it needs 11 more drivers by February.",
+        "hashtags": [
+         "#Riverton",
+         "#Transit"
+        ],
+        "title_options": [
+         "The bus plan's driver problem"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "Who rides Route 9",
+     "why": "Frequency numbers and who depends on the route are not in the story (u004, u005 NEW).",
+     "cuts": [
+      {
+       "target_s": 20,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u004"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u005"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "hook_text",
+         "text": "A bus every 12 minutes",
+         "sources": [
+          "u004"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "40%",
+         "label": "of riders have no car",
+         "sources": [
+          "u005"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "Every 12 minutes instead of every 30.",
+        "hashtags": [
+         "#Riverton"
+        ],
+        "title_options": [
+         "Who the new buses are for"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "The start date depends on hiring",
+     "why": "The story says service starts in March; it doesn't say the agency is 11 drivers short (u009, u010 NEW).",
+     "cuts": [
+      {
+       "target_s": 20,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u009"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "tension",
+         "units": [
+          "u010"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u012"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u013"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "hook_text",
+         "text": "Still short 11 of 32 drivers",
+         "sources": [
+          "u009"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "DANA"
+        },
+        {
+         "type": "stat",
+         "beat": 2,
+         "value": "8 weeks",
+         "label": "to train a driver",
+         "sources": [
+          "u012"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "Riverton's bigger bus plan has a catch: it needs 11 more drivers by February.",
+        "hashtags": [
+         "#Riverton",
+         "#Transit"
+        ],
+        "title_options": [
+         "The bus plan's driver problem"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "Who rides Route 9",
+     "why": "Frequency numbers and who depends on the route are not in the story (u004, u005 NEW).",
+     "cuts": [
+      {
+       "target_s": 20,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u004"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u005"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "hook_text",
+         "text": "A bus every 12 minutes",
+         "sources": [
+          "u004"
+         ]
+        },
+        {
+         "type": "stat",
+         "beat": 1,
+         "value": "40%",
+         "label": "of riders have no car",
+         "sources": [
+          "u005"
+         ]
+        }
+       ],
+       "social": {
+        "caption": "Every 12 minutes instead of every 30.",
+        "hashtags": [
+         "#Riverton"
+        ],
+        "title_options": [
+         "Who the new buses are for"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "review": {
+  "cuts": [
+   {
+    "id": "a1-20",
+    "issues": []
+   },
+   {
+    "id": "a2-20",
+    "issues": [
+     {
+      "severity": "block",
+      "kind": "meaning",
+      "beat": 1,
+      "problem": "The 40% figure is the speaker's estimate ('about'); the card states it as fact.",
+      "fix": "Label the stat 'about 40%' or attribute it."
+     }
+    ]
+   }
+  ]
+ }
+}

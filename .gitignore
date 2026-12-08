@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Job output and media (never commit footage, transcripts, stories or renders)
+demo-output/
+jobs/
+*.mp4
+*.mov
+*.m4a
+*.wav
+*.mp3
+*.srt
+*.vtt
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
