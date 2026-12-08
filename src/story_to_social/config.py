@@ -31,6 +31,7 @@ DEFAULTS: dict[str, Any] = {
     "analysis": {
         "max_unit_words": 32,
         "pause_split_s": 0.8,
+        "snap_window_s": 0.5,  # cue-timed transcripts: how far a sentence end may move to reach a pause
         "llm_adjudicate": True,
         "thresholds": {"covered": 0.55, "partial": 0.33},
     },
@@ -61,6 +62,7 @@ DEFAULTS: dict[str, Any] = {
         "max_words": 6,
         "max_chars": 28,
         "highlight": True,  # colour the word being spoken
+        "numerals": True,  # "eleven of the thirty-two" -> "11 of the 32", matching the cards
         "highlight_color": "",  # default: the brand accent
         "fixes": {},
     },
@@ -74,7 +76,8 @@ DEFAULTS: dict[str, Any] = {
         "outlet_mark": True,  # brand.name as a small mark, top right
     },
     "render": {
-        "width": 1080,  # output width; height follows the aspect
+        "width": 1080,  # short edge in pixels: 9x16 -> 1080x1920, 1x1 -> 1080x1080, 16x9 -> 1920x1080
+        "punch_in": 1.1,  # alternate a tighter crop on every new bite and jump cut, so edits read; 1 = off
         "layout": "crop",  # crop = full-bleed centre crop | fit = whole frame over a blurred fill
         "fps": 30,
         "crf": 20,
@@ -89,6 +92,7 @@ DEFAULTS: dict[str, Any] = {
         "speakers": {},  # transcript label -> {name, title, is_reporter}
         "accent": "#E4572E",
         "site": "",  # shown on the end card: "Full story at <site>"
+        "badge": "",  # a fixed tag top left on every frame: "Courtesy WXYZ", "File video", "Synthetic demo footage"
         "hashtags": [],
         "extra_hashtags": False,  # allow model hashtags beyond this list
     },

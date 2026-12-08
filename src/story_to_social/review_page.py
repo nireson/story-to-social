@@ -9,6 +9,7 @@ the interview, with every interview line tagged by what the story already had.
 from __future__ import annotations
 
 import html
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,7 @@ GRAPHIC_NAMES = {
     "label": "Section label",
     "context": "Context card",
     "end_card": "End card",
+    "badge": "Source tag",
 }
 STATUS_TEXT = {
     "ok": "Ready",
@@ -45,7 +47,7 @@ STATUS_TEXT = {
 }
 
 CSS = """
-:root{--accent:#E4572E;--ink:#1b1b1d;--muted:#5f6068;--line:#e4e2dc;--bg:#f4f3ef;--card:#fff;
+:root{--accent:#E4572E;--ink:#1b1b1d;--muted:#55565c;--line:#e4e2dc;--bg:#f4f3ef;--card:#fff;
 --ok:#1f7a3a;--warn:#946200;--block:#b42318;--appr:#1d4ed8}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",
@@ -100,8 +102,9 @@ border-left:4px solid #d39b00}
 .approve{margin:0 0 14px;font-size:13px;color:var(--muted)}
 .approve{position:relative}
 .approve code.cmd{display:block;margin-top:4px;background:#1b1b1d;color:#f4f3ef;border-radius:8px;
-padding:9px 70px 9px 12px;font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
-.approve .copy{top:auto;bottom:8px;right:8px;background:#2c2c30;color:#f4f3ef;border-color:#444}
+padding:34px 12px 10px;font:12.5px/1.6 ui-monospace,Menlo,monospace;white-space:pre;overflow-x:auto}
+.approve .cmdwrap{position:relative}
+.approve .copy{top:10px;right:8px;background:#2c2c30;color:#f4f3ef;border-color:#444}
 .pill.len.off{background:#fbf0d5;color:var(--warn)}
 .pill.len{text-transform:none;letter-spacing:0}
 .issue .hd a{color:inherit}
@@ -153,6 +156,14 @@ tr.q td{color:#6b6b72}tr.minor td{color:#6b6b72}
 tr.used td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:0 0 12px}
 footer{margin:40px 0 0;color:var(--muted);font-size:12.5px;text-align:center}
+a:focus-visible,button:focus-visible,video:focus-visible,summary:focus-visible{outline:2px solid var(--accent);
+outline-offset:2px;border-radius:3px}
+th{white-space:nowrap}
+.bar .ticks{position:relative;height:14px;margin:2px 0 0 102px;font-size:10.5px;color:var(--muted)}
+.bar .ticks span{position:absolute;transform:translateX(-50%)}
+.bar .seg.question{background:repeating-linear-gradient(135deg,#c9c6e0 0 3px,#f4f3ef 3px 6px)}
+.pending{background:#fbf0d5;color:#7a5600;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.timing{background:#fff;border-left:3px solid var(--warn);padding:10px 14px;margin:14px 0 0;font-size:13.5px}
 @media (max-width:760px){
 .wrap{padding:0 0 40px}header.top{border-radius:0;padding:18px 16px}h1{font-size:24px}
 .gap{grid-template-columns:1fr}
@@ -161,6 +172,13 @@ footer{margin:40px 0 0;color:var(--muted);font-size:12.5px;text-align:center}
 .player{flex:none;max-width:320px;width:100%;margin:0 auto}
 .compare{border-radius:0;padding:16px}.compare .cols{grid-template-columns:1fr}
 h2.sec{margin-left:16px}
+.bar .ticks{margin-left:70px}
+table.lines tr{display:grid;grid-template-columns:auto auto 1fr;gap:2px 10px;padding:8px 0;
+border-bottom:1px solid var(--line)}
+table.lines tr:first-child{display:none}
+table.lines td{border:0;padding:0}
+table.lines td.said{grid-column:1/-1;order:5}
+table.lines td.n{width:auto}
 }
 """
 
@@ -341,7 +359,9 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
     player = "<div class=player>"
     if main:
         player += (
-            f"<video controls playsinline preload=metadata src='render/{E(main['video'])}' "
+            f"<video controls playsinline preload=metadata aria-label='Cut {E(c['id'])}, "
+            f"{E(main['video'].rsplit('_', 1)[-1].split('.')[0].replace('x', ':'))} render' "
+            f"src='render/{E(main['video'])}' "
             f"poster='render/{E(main['cover'])}'></video>{_qc_chips(main)}<div class=dl>"
         )
         for k in keys:
@@ -367,6 +387,13 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
             f"<div class=approved-note>Approved by <b>{E(ed.get('approved_by') or '')}</b> "
             f"{E((ed.get('approved_at') or '').replace('T', ' '))}{note}</div>"
         )
+        stale = [k.rsplit("_", 1)[-1] for k in keys if renders[k].get("held")]
+        if stale:
+            body.append(
+                f"<div class=pending>Approved, re-render pending: the {E(', '.join(stale))} file still carries the "
+                f"review band. Run <code>uv run s2s render {E(job.get('path') or job['name'])} --cuts "
+                f"{E(c['id'])}</code></div>"
+            )
     body.append(_issues(c))
     if held(c):
         jp = job.get("path") or job["name"]
@@ -374,10 +401,10 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
         body.append(
             "<div class=approve>After fixing the cut (edit <code style='display:inline;padding:1px 5px'>cuts/"
             f"{E(c['id'])}.json</code>, then <i>s2s recheck</i>) or deciding it is fine as is, from the folder "
-            f"you ran the job in:<code class=cmd id='appr-{E(c['id'])}'>"
+            f"you ran the job in:<div class=cmdwrap><code class=cmd id='appr-{E(c['id'])}'>"
             f'uv run s2s approve {E(q)} {E(c["id"])} --by "Your name" --note "why it can run"\n'
             f"uv run s2s render {E(q)} --cuts {E(c['id'])}</code>"
-            f"<button class=copy data-for='appr-{E(c['id'])}'>Copy</button></div>"
+            f"<button class=copy data-for='appr-{E(c['id'])}'>Copy</button></div></div>"
         )
     body.append(_beats(c, nov_units))
     rendered = main.get("graphics") if main else None
@@ -424,14 +451,15 @@ def _compare(units: list[dict], nov: dict, story: dict | None, used: dict[str, l
         cuts = " ".join(f"<a class=uref href='#cut-{E(x)}'>{E(x)}</a>" for x in used.get(u["id"], []))
         rows.append(
             f"<tr class='{cls.strip()}' id='{E(u['id'])}'><td class=n>{E(u['id'])}<div class=who>{tc(u['start'])}"
-            f"</div></td><td class=n>{_tag(lab)}</td><td>{E(u['clean'])}<div class=who>{E(u.get('speaker') or '')}"
-            f"</div>{extra}</td><td class=n>{cuts}</td></tr>"
+            f"</div></td><td class=n>{_tag(lab)}</td><td class=said>{E(u['clean'])}<div class=who>"
+            f"{E(u.get('speaker') or '')}</div>{extra}</td><td class=n>{cuts}</td></tr>"
         )
-    legend = "".join(f"<span>{_tag(k)} {E(v[1])}</span>" for k, v in LABELS.items() if v[0])
+    present = {(nu.get(u["id"]) or {}).get("label", "n/a") for u in units}
+    legend = "".join(f"<span>{_tag(k)} {E(v[1])}</span>" for k, v in LABELS.items() if v[0] and k in present)
     return (
         "<h2 class=sec>The story vs. the interview</h2><section class=compare><div class=cols>"
         f"<div class=story><h3>What the story ran</h3>{''.join(left)}</div>"
-        f"<div><h3>What the interview has</h3><div class=legend>{legend}</div><div class=tbl><table>"
+        f"<div><h3>What the interview has</h3><div class=legend>{legend}</div><div class=tbl><table class=lines>"
         "<tr><th>Line</th><th>vs story</th><th>Said</th><th>Used in</th></tr>"
         + "".join(rows)
         + "</table></div></div></div></section>"
@@ -468,13 +496,25 @@ def _tape_bar(units: list[dict], nu: dict, cuts: list[dict], accent: str) -> str
             + track(lambda u, ids=ids: "use" if u["id"] in ids else "gap0")
             + "</div>"
         )
+    present = {(nu.get(u["id"]) or {}).get("label") for u in units}
+    entries = [
+        ({"new"}, "background:#3f9b5a", "not in the story"),
+        ({"partial"}, "background:#d9a520", "partly"),
+        ({"covered", "quoted"}, "background:#9a9aa2", "quoted or covered"),
+        ({"question"}, "background:repeating-linear-gradient(135deg,#c9c6e0 0 3px,#f4f3ef 3px 6px)", "reporter"),
+    ]
     key = (
-        "<div class=key><span><i style='background:#3f9b5a'></i>not in the story</span>"
-        "<span><i style='background:#d9a520'></i>partly</span><span><i style='background:#9a9aa2'></i>"
-        "quoted or covered</span><span><i style='background:#c9c6e0'></i>reporter</span>"
-        f"<span><i style='background:{E(accent)}'></i>used in a cut</span></div>"
+        "<div class=key>"
+        + "".join(f"<span><i style='{st}'></i>{E(lab)}</span>" for labs, st, lab in entries if labs & present)
+        + f"<span><i style='background:{E(accent)}'></i>used in a cut</span></div>"
     )
-    return "<div class=bar>" + "".join(rows) + key + "</div>"
+    step = 30 if span <= 240 else 60 if span <= 600 else 300
+    first = math.ceil(t0 / step) * step
+    ticks = "".join(
+        f"<span style='left:{(t - t0) / span * 100:.2f}%'>{int(t // 60)}:{int(t % 60):02d}</span>"
+        for t in range(int(first), int(t1) + 1, step)
+    )
+    return "<div class=bar>" + "".join(rows) + f"<div class=ticks>{ticks}</div>" + key + "</div>"
 
 
 def render_page(
@@ -531,6 +571,20 @@ def render_page(
         head.append(
             "<div class=banner><b>Planned by rules only, no model.</b> These cuts are a starting point for an "
             f"editor, not air-ready{why}.</div>"
+        )
+    if job.get("timing") == "cue":
+        sn = job.get("snap") or {}
+        miss = int(sn.get("boundaries", 0)) - int(sn.get("snapped", 0))
+        head.append(
+            "<div class=timing><b>Edit points come from caption timing.</b> The transcript has times per caption, "
+            f"not per word, so sentence ends were moved onto pauses in the audio ({int(sn.get('snapped', 0))} of "
+            f"{int(sn.get('boundaries', 0))} found)."
+            + (
+                f" {miss} had no clear pause; any bite that starts or ends there carries a note. Listen to those edits."
+                if miss > 0
+                else " Listen to the first and last word of each bite before posting."
+            )
+            + " A word-timed transcript (WhisperX, Deepgram, Rev JSON) avoids this.</div>"
         )
     if nov.get("has_story"):
         answers = [u for u in units if (nu.get(u["id"]) or {}).get("label") not in ("question", "minor", "n/a")]

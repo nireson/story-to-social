@@ -19,8 +19,10 @@ def frame_size(aspect: str, width: int) -> tuple[int, int]:
     if aspect not in ASPECT_RATIOS:
         raise ValueError(f"unknown aspect {aspect!r} (use one of {sorted(ASPECT_RATIOS)})")
     a, b = ASPECT_RATIOS[aspect]
-    w = int(width) // 2 * 2
-    return w, int(round(w * b / a / 2) * 2)
+    short = int(width) // 2 * 2  # render.width is the short edge, so 16:9 comes out 1920x1080
+    if a <= b:
+        return short, int(round(short * b / a / 2) * 2)
+    return int(round(short * a / b / 2) * 2), short
 
 
 # Bold and regular faces to look for when render.font isn't set: macOS, then Linux, then Windows.
@@ -110,6 +112,14 @@ def _canvas(W: int, H: int) -> Image.Image:
     return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
 
+def caption_top(W: int, H: int) -> float:
+    """Top edge of a two-line caption band (see caption_png)."""
+    u = min(W, H) / 1080
+    size = int(74 * u)
+    band_h = int(size * 1.18) * 2 + max(2, int(size * 0.1)) * 6
+    return H * (0.735 if H > W else 0.84) - band_h / 2
+
+
 def caption_png(
     text: str,
     W: int,
@@ -165,6 +175,7 @@ def _card(
     accent: str,
     font_path: str,
     center: bool = False,
+    bottom: float | None = None,
 ) -> None:
     """A near-opaque dark card with a solid accent bar on the left; lines are (text, size, colour, weight).
     Opaque, so the card reads the same over bright or busy footage."""
@@ -177,6 +188,8 @@ def _card(
     cw, ch = max(widths) + pad * 2 + bar, sum(hs) + pad * 1.5
     if center:
         x = (W - cw) / 2
+    if bottom is not None:
+        y = bottom - ch
     layer = _canvas(W, H)
     ld = ImageDraw.Draw(layer)
     sh = _canvas(W, H)
@@ -253,34 +266,71 @@ def _title_card(im: Image.Image, text: str, kicker: str, accent: str, font_path:
 
 
 def _end_card(im: Image.Image, ov: dict, accent: str, font_path: str) -> None:
-    """Closing slate: the outlet, the story's headline and where to read it. Full frame, so the held
-    last frame underneath doesn't matter."""
+    """Closing slate, sending viewers back to the story: outlet wordmark, the story's headline, then a
+    call to action in an accent pill. The held last frame shows through a heavy dark veil (the renderer
+    blurs it), so the card belongs to the video instead of cutting to black."""
     W, H = im.size
     u = min(W, H) / 1080
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, W, H), fill=(12, 12, 14, 244))
-    margin = W * 0.1
+    d.rectangle((0, 0, W, H), fill=(10, 10, 12, 214))
+    margin = W * (0.1 if H >= W else 0.16)
     maxw = W - 2 * margin
     outlet = str(ov.get("outlet") or "").upper()
     head = str(ov.get("headline") or "")
     site = str(ov.get("site") or "")
-    of = fit_font(outlet, int(46 * u), int(28 * u), maxw, font_path, "bold")
-    lines, hs = _fit_lines(head, int(70 * u), int(44 * u), maxw, font_path, "bold", 4)
+    of = fit_font(" ".join(outlet) if len(outlet) <= 22 else outlet, int(40 * u), int(26 * u), maxw, font_path)
+    lines, hs = _fit_lines(head, int(76 * u), int(46 * u), maxw, font_path, "bold", 4)
     hf = font(hs, font_path, "bold")
-    blocks_h = (int(46 * u) * 2 if outlet else 0) + int(hs * 1.16) * len(lines) + int(40 * u) * 3
-    y = (H - blocks_h) / 2 - 40 * u
+    cta = "Read the full story"
+    cf = font(int(48 * u), font_path, "bold")
+    sf = fit_font(site, int(36 * u), int(24 * u), maxw, font_path, "regular") if site else None
+    line_h = int(hs * 1.14)
+    pill_h = int(48 * u * 2.1)
+    gap = int(44 * u)
+    block = (int(40 * u) + gap if outlet else 0) + line_h * len(lines) + gap + pill_h + (int(36 * u) + gap if sf else 0)
+    y = max(H * 0.12, H * 0.46 - block / 2)
     if outlet:
-        d.text((margin, y), outlet, font=of, fill=hex_rgba(accent))
-        y += int(46 * u) * 1.5
-        d.rectangle((margin, y, margin + 120 * u, y + 8 * u), fill=hex_rgba(accent))
-        y += int(46 * u) * 0.9
+        spaced = " ".join(outlet) if len(outlet) <= 22 else outlet
+        ow = _text_w(d, spaced, of)
+        d.text(((W - ow) / 2, y), spaced, font=of, fill=hex_rgba(accent))
+        y += int(40 * u) + gap * 0.55
+        d.rectangle((W / 2 - 60 * u, y, W / 2 + 60 * u, y + 6 * u), fill=hex_rgba(accent))
+        y += gap * 0.9
     for line in lines:
-        d.text((margin, y), line, font=hf, fill=(255, 255, 255, 255))
-        y += int(hs * 1.16)
-    y += int(40 * u) * 0.9
-    cta = f"Full story at {site}" if site else "Read the full story"
-    sf = fit_font(cta, int(40 * u), int(26 * u), maxw, font_path, "regular")
-    d.text((margin, y), cta, font=sf, fill=(214, 214, 220, 255))
+        lw = _text_w(d, line, hf)
+        d.text(((W - lw) / 2, y), line, font=hf, fill=(255, 255, 255, 255))
+        y += line_h
+    y += gap
+    cw = _text_w(d, cta, cf) + 2 * int(48 * u)
+    d.rounded_rectangle(((W - cw) / 2, y, (W + cw) / 2, y + pill_h), radius=pill_h // 2, fill=hex_rgba(accent))
+    d.text(((W - cw) / 2 + int(48 * u), y + (pill_h - 48 * u * 1.2) / 2), cta, font=cf, fill=(255, 255, 255, 255))
+    y += pill_h + gap * 0.7
+    if sf:
+        sw = _text_w(d, site, sf)
+        d.text(((W - sw) / 2, y), site, font=sf, fill=(220, 220, 226, 255))
+
+
+def _badge(im: Image.Image, text: str, font_path: str) -> None:
+    """A fixed source tag, top left, opposite the outlet mark: "Courtesy WXYZ", "File video". Same size and
+    place on every frame, end card included."""
+    W, H = im.size
+    u = min(W, H) / 1080
+    f = font(int(24 * u), font_path, "bold")
+    d = ImageDraw.Draw(im)
+    label = text.upper()
+    tw = _text_w(d, label, f)
+    x0 = W * 0.06
+    y = _top_y(W, H, u)
+    pad = 14 * u
+    d.rounded_rectangle(
+        (x0, y - pad * 0.6, x0 + tw + pad * 2, y + 30 * u + pad * 0.9), radius=int(8 * u), fill=(10, 10, 12, 170)
+    )
+    d.text((x0 + pad, y + 3 * u), label, font=f, fill=(255, 255, 255, 210))
+
+
+def _top_y(W: int, H: int, u: float) -> float:
+    """Top edge for the outlet mark and badge: below the Reels/TikTok header on vertical video."""
+    return H * (0.085 if H > W else 0.06) + 10 * u
 
 
 def _bug(im: Image.Image, name: str, accent: str, font_path: str) -> None:
@@ -292,7 +342,7 @@ def _bug(im: Image.Image, name: str, accent: str, font_path: str) -> None:
     text = name.upper()
     tw = _text_w(d, text, f)
     x1 = W - W * 0.06
-    y = H * (0.065 if H > W else 0.06) + 40 * u
+    y = _top_y(W, H, u)
     pad = 14 * u
     d.rounded_rectangle(
         (x1 - tw - pad * 2 - 10 * u, y - pad * 0.6, x1, y + 30 * u + pad * 0.9),
@@ -312,7 +362,7 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
     u = min(W, H) / 1080
     im = _canvas(W, H)
     white, grey = (255, 255, 255, 255), (206, 206, 212, 255)
-    top = H * (0.11 if H > W else 0.08)
+    top = H * (0.135 if H > W else 0.15)  # below the platform header and the outlet mark
     t = ov["type"]
     maxw = W * 0.74
     if t == "hook_text":
@@ -321,6 +371,8 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
         _end_card(im, ov, accent, font_path)
     elif t == "bug":
         _bug(im, str(ov.get("text") or ""), accent, font_path)
+    elif t == "badge":
+        _badge(im, str(ov.get("text") or ""), font_path)
     elif t == "stat":
         vw = W * 0.8
         value, label = str(ov.get("value", "")), str(ov.get("label", ""))
@@ -337,7 +389,8 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
         if title:
             tf = fit_font(title, int(40 * u), int(30 * u), W * 0.78, font_path, "regular")
             rows.append((title, getattr(tf, "size", int(40 * u)), grey, "regular"))
-        _card(im, rows, W * 0.06, H * (0.53 if H > W else 0.6), accent, font_path)
+        # just above the tallest (two-line) caption, with a clear gap, in every aspect
+        _card(im, rows, W * 0.06, 0, accent, font_path, bottom=caption_top(W, H) - 30 * u)
     else:  # subject, label, context
         size = int({"subject": 58, "label": 54, "context": 48}.get(t, 50) * u)
         lines, size = _fit_lines(sentence_case(ov.get("text", "")), size, int(size * 0.7), maxw, font_path, "bold", 3)

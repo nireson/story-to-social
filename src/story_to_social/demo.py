@@ -1,9 +1,10 @@
 """Synthetic demo inputs: a fictional local-news interview and the story that was published from it.
 
 Nothing here is real footage or a real person. The "video" is two drawn plates (a head-and-shoulders
-silhouette in a soft-focus office for the subject, another for the reporter) with a slow camera drift,
-labelled as synthetic; the "speech" is a tone per word, pitched by speaker, so cuts, captions and
-loudness can be checked by eye and ear. The transcript carries the words and timings, exactly as a real
+silhouette in a soft-focus office for the subject, another for the reporter) with a slow camera drift;
+the demo brand config tags every rendered frame "Synthetic demo footage" (brand.badge). The "speech" is
+a tone per word, pitched by speaker, so cuts, captions and loudness can be checked by eye and ear. The
+transcript carries the words and timings, exactly as a real
 word-timed transcript would.
 
 The story covers the council vote and quotes two of the director's lines about frequency. The interview has
@@ -31,6 +32,7 @@ INTERVIEW: list[tuple[str, str]] = [
         "About forty percent of the people on that route don't have a car, so for them that's the "
         "difference between getting to work on time and not.",
     ),
+    ("DANA", "A lot of them work nights at the hospital, and right now the last bus leaves before their shift ends."),
     ("REPORTER", "The council approved the money. Is the March start date safe?"),
     ("DANA", "Honestly, um, no, not yet. We're still short eleven of the thirty-two drivers we need to run it."),
     ("DANA", "Unless we hire them by February, the start date slips."),
@@ -69,6 +71,7 @@ brand:
     DANA: {name: "Dana Reyes", title: "Director, Riverton Transit"}
     REPORTER: {name: "Staff Reporter", title: "Riverton Ledger", is_reporter: true}
   site: "rivertonledger.example"
+  badge: "Synthetic demo footage"
   hashtags: ["#Riverton", "#Transit"]
 """
 
@@ -115,7 +118,7 @@ MARGIN = 1.05  # plates are drawn larger so the camera can drift
 
 def _plate(path: Path, look: str, seed: int) -> Path:
     """A soft-focus interview set: graded backdrop, bokeh, a lit silhouette in the centre third."""
-    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    from PIL import Image, ImageDraw, ImageFilter
 
     W, H = int(W0 * MARGIN) // 2 * 2, int(H0 * MARGIN) // 2 * 2
     rnd = random.Random(seed)
@@ -152,9 +155,12 @@ def _plate(path: Path, look: str, seed: int) -> Path:
         y = rnd.uniform(H * 0.05, H * 0.75)
         sd.ellipse((x - r, y - r, x + r, y + r), fill=(*rnd.choice(bokeh), int(rnd.uniform(30, 95))))
     bg = Image.alpha_composite(bg.convert("RGBA"), shapes.filter(ImageFilter.GaussianBlur(22)))
-    # desk edge
-    dk = ImageDraw.Draw(bg)
-    dk.rectangle((0, int(H * 0.9), W, H), fill=(10, 11, 14, 255))
+    # the floor of the set falls off into shadow (a gradient, so no crop shows a hard band)
+    fall = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    fdraw = ImageDraw.Draw(fall)
+    for y in range(int(H * 0.8), H):
+        fdraw.line([(0, y), (W, y)], fill=(8, 9, 12, int(120 * (y - H * 0.8) / (H * 0.2))))
+    bg = Image.alpha_composite(bg, fall)
     # the speaker: head, neck and shoulders as one soft shape, shaded, with a rim light from one side
     cx = W / 2
     fig = Image.new("L", (W, H), 0)
@@ -201,16 +207,6 @@ def _plate(path: Path, look: str, seed: int) -> Path:
     rim_mask = Image.eval(Image.composite(Image.new("L", (W, H), 0), rim_mask, inner), lambda p: min(200, p * 2))
     bg.paste(Image.new("RGBA", (W, H), (*rim, 255)), (0, 0), rim_mask)
     bg.paste(shade, (0, 0), fig)
-    # label, centred low in the frame so every crop carries it, clear of titles and captions
-    lab = ImageDraw.Draw(bg)
-    try:
-        from .graphics import font
-
-        f = font(20, "", "bold")
-    except Exception:  # pragma: no cover - Pillow without FreeType
-        f = ImageFont.load_default()
-    tw = lab.textlength("SYNTHETIC DEMO FOOTAGE", font=f)
-    lab.text(((W - tw) / 2, int(H * 0.885)), "SYNTHETIC DEMO FOOTAGE", font=f, fill=(255, 255, 255, 110))
     bg.convert("RGB").save(path)
     return path
 

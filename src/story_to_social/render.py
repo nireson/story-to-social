@@ -25,7 +25,7 @@ from .util import S2SError, ffmpeg, probe, run
 PUNCH_IN = 1.12
 
 
-def _video_filter(W: int, H: int, fps: str, layout: str, zoom: float) -> str:
+def _video_filter(W: int, H: int, fps: str, layout: str, zoom: float, shift: float = 0.0) -> str:
     tail = f"fps={fps},format=yuv420p,setsar=1"
     if layout == "fit":  # whole picture over a blurred, darkened fill of itself
         return (
@@ -35,13 +35,17 @@ def _video_filter(W: int, H: int, fps: str, layout: str, zoom: float) -> str:
             f"[bg][fg]overlay=(W-w)/2:(H-h)/2:shortest=1,{tail}"
         )
     zw, zh = int(math.ceil(W * zoom / 2) * 2), int(math.ceil(H * zoom / 2) * 2)
-    return f"scale={zw}:{zh}:force_original_aspect_ratio=increase,crop={W}:{H},{tail}"
+    # a punched-in shot also slides a little sideways, the way an operator reframes between answers
+    x = f"(in_w-{W})/2+{shift:.4f}*(in_w-{W})/2"
+    return f"scale={zw}:{zh}:force_original_aspect_ratio=increase,crop={W}:{H}:x='{x}',{tail}"
 
 
-def _render_item(it: dict, k: int, W: int, H: int, fps: Fraction, cfg: dict, dst: Path, zoom: float) -> None:
+def _render_item(
+    it: dict, k: int, W: int, H: int, fps: Fraction, cfg: dict, dst: Path, zoom: float, shift: float = 0.0
+) -> None:
     fps_s = f"{fps.numerator}/{fps.denominator}"
     dur = float(Fraction(it["frames"]) / fps)
-    vf = _video_filter(W, H, fps_s, cfg["render"].get("layout", "crop"), zoom)
+    vf = _video_filter(W, H, fps_s, cfg["render"].get("layout", "crop"), zoom, shift)
     vf = f"[0:v]{vf},tpad=stop_mode=clone:stop_duration={dur + 1:.3f}[v]"
     fade = min(0.012, dur / 4)
     if it["audio"]:
@@ -117,10 +121,15 @@ def _loudness(path: Path, target: float, tp: float) -> dict[str, float] | None:
     return vals
 
 
-def _overlay_graph(n_inputs: list[tuple[float, float, int, int]], audio: str, tail_s: float = 0.0) -> str:
+def _overlay_graph(
+    n_inputs: list[tuple[float, float, int, int]], audio: str, tail_s: float = 0.0, speech_s: float = 0.0
+) -> str:
     chain, last = [], "0:v"
-    if tail_s > 0:  # hold the last frame under the end card
-        chain.append(f"[0:v]tpad=stop_mode=clone:stop_duration={tail_s + 0.1:.3f}[base]")
+    if tail_s > 0:  # hold the last frame under the end card, softened so the card reads
+        chain.append(
+            f"[0:v]tpad=stop_mode=clone:stop_duration={tail_s + 0.1:.3f},"
+            f"boxblur=24:3:enable='gte(t,{speech_s:.3f})'[base]"
+        )
         last = "base"
         audio = f"{audio},apad"
     for k, (t0, t1, x, y) in enumerate(n_inputs, start=1):
@@ -144,12 +153,20 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
     work.mkdir(parents=True)
     try:
         # 1. pieces
-        seg_paths, prev_beat, punch = [], None, False
+        seg_paths, prev, punch, n_punch = [], None, False, 0
+        zoom_in = max(1.0, float(r.get("punch_in", PUNCH_IN) or 1.0))
         for k, it in enumerate(edl["items"]):
-            punch = (not punch) if it.get("jump") and it["beat"] == prev_beat else False
-            prev_beat = it["beat"]
+            # every new bite or jump cut from the same camera alternates wide / tight, so the edit reads as
+            # an edit instead of a jump in the speaker's head
+            if prev is not None and it["src"] == prev["src"] and (it.get("jump") or it["beat"] != prev["beat"]):
+                punch = not punch
+            else:
+                punch = False if prev is None or it["src"] != prev["src"] else punch
+            prev = it
+            n_punch += punch
             dst = work / f"seg_{k:03d}.mkv"
-            _render_item(it, k, W, H, fps, cfg, dst, PUNCH_IN if punch else 1.0)
+            shift = (0.5 if n_punch % 2 else -0.5) if punch else 0.0
+            _render_item(it, k, W, H, fps, cfg, dst, zoom_in if punch else 1.0, shift)
             seg_paths.append(dst)
         # 2. concat
         lst = work / "concat.txt"
@@ -210,7 +227,8 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
         for png, *_ in layers:
             inputs += ["-i", str(png)]
         tail = float(Fraction(edl.get("tail_frames", 0)) / fps)
-        graph = _overlay_graph([(a, b, x, y) for _, a, b, x, y in layers], audio, tail)
+        speech = float(edl.get("speech_s", total - tail))
+        graph = _overlay_graph([(a, b, x, y) for _, a, b, x, y in layers], audio, tail, speech)
         ffmpeg(
             *inputs,
             "-filter_complex",

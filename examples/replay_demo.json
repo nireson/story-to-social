@@ -1,5 +1,5 @@
 {
- "_about": "Hand-written model replies in the shape the planner and reviewer return, so the demo runs offline without an API key. Not a recording of a live model call. The first plan reply cites a unit that does not exist (u099) on purpose, to show the validator sending the plan back for a repair round.",
+ "_about": "Hand-written model replies in the shape the planner and reviewer return, so the demo runs offline without an API key. Not a recording of a live model call. The first plan reply cites a unit that does not exist (u099) on purpose, to show the validator sending the plan back for a repair round. The second angle's title card overstates the speaker ('Most riders' for 'about forty percent') on purpose, to show a rule holding the cut; its stat card drops 'about', which the planner puts back in code.",
  "adjudicate": {
   "units": [
    {
@@ -16,7 +16,7 @@
     {
      "id": "a1",
      "title": "The start date depends on hiring",
-     "why": "The story says service starts in March. It doesn't say the agency is still 11 drivers short, or that the date slips if they aren't hired by February (u009, u010 NEW).",
+     "why": "The story says service starts in March. It doesn't say the agency is still 11 drivers short, or that the date slips if they aren't hired by February (u010, u011 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -26,7 +26,7 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u009"
+          "u010"
          ]
         },
         {
@@ -40,14 +40,14 @@
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u011"
+          "u012"
          ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u012"
+          "u013"
          ]
         }
        ],
@@ -56,7 +56,7 @@
          "type": "hook_text",
          "text": "Still short 11 of 32 drivers",
          "sources": [
-          "u009"
+          "u010"
          ]
         },
         {
@@ -70,7 +70,7 @@
          "value": "8 weeks",
          "label": "to train a driver",
          "sources": [
-          "u012"
+          "u013"
          ]
         }
        ],
@@ -90,7 +90,7 @@
     {
      "id": "a2",
      "title": "Who rides Route 9",
-     "why": "The story quotes the new frequency. It doesn't say who depends on the route: about forty percent of riders don't have a car (u005 NEW).",
+     "why": "The story quotes the new frequency. It doesn't say who depends on the route: about forty percent of riders don't have a car, and many work night shifts (u005, u006 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -100,28 +100,40 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u013"
+          "u005"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u006"
          ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u005"
+          "u014"
          ]
         }
        ],
        "overlays": [
         {
          "type": "hook_text",
-         "text": "Who the new buses are for",
+         "text": "Most riders have no car",
          "sources": [
           "u005"
          ]
         },
         {
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "DANA"
+        },
+        {
          "type": "stat",
-         "beat": 1,
+         "beat": 0,
          "value": "40%",
          "label": "of riders have no car",
          "sources": [
@@ -130,9 +142,10 @@
         }
        ],
        "social": {
-        "caption": "For many Route 9 riders, the bus is how they get to work.",
+        "caption": "For a lot of Route 9 riders, the bus is how they get to work.",
         "hashtags": [
-         "#Riverton"
+         "#Riverton",
+         "#Transit"
         ],
         "title_options": [
          "Who the new buses are for"
@@ -148,7 +161,7 @@
     {
      "id": "a1",
      "title": "The start date depends on hiring",
-     "why": "The story says service starts in March. It doesn't say the agency is still 11 drivers short, or that the date slips if they aren't hired by February (u009, u010 NEW).",
+     "why": "The story says service starts in March. It doesn't say the agency is still 11 drivers short, or that the date slips if they aren't hired by February (u010, u011 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -158,28 +171,28 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u009"
+          "u010"
          ]
         },
         {
          "type": "sot",
          "role": "tension",
          "units": [
-          "u010"
+          "u011"
          ]
         },
         {
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u011"
+          "u012"
          ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u012"
+          "u013"
          ]
         }
        ],
@@ -188,7 +201,7 @@
          "type": "hook_text",
          "text": "Still short 11 of 32 drivers",
          "sources": [
-          "u009"
+          "u010"
          ]
         },
         {
@@ -202,7 +215,7 @@
          "value": "8 weeks",
          "label": "to train a driver",
          "sources": [
-          "u012"
+          "u013"
          ]
         }
        ],
@@ -222,7 +235,7 @@
     {
      "id": "a2",
      "title": "Who rides Route 9",
-     "why": "The story quotes the new frequency. It doesn't say who depends on the route: about forty percent of riders don't have a car (u005 NEW).",
+     "why": "The story quotes the new frequency. It doesn't say who depends on the route: about forty percent of riders don't have a car, and many work night shifts (u005, u006 NEW).",
      "cuts": [
       {
        "target_s": 20,
@@ -232,28 +245,40 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u013"
+          "u005"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u006"
          ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u005"
+          "u014"
          ]
         }
        ],
        "overlays": [
         {
          "type": "hook_text",
-         "text": "Who the new buses are for",
+         "text": "Most riders have no car",
          "sources": [
           "u005"
          ]
         },
         {
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "DANA"
+        },
+        {
          "type": "stat",
-         "beat": 1,
+         "beat": 0,
          "value": "40%",
          "label": "of riders have no car",
          "sources": [
@@ -262,9 +287,10 @@
         }
        ],
        "social": {
-        "caption": "For many Route 9 riders, the bus is how they get to work.",
+        "caption": "For a lot of Route 9 riders, the bus is how they get to work.",
         "hashtags": [
-         "#Riverton"
+         "#Riverton",
+         "#Transit"
         ],
         "title_options": [
          "Who the new buses are for"
@@ -288,10 +314,10 @@
      {
       "severity": "warn",
       "kind": "meaning",
-      "beat": 0,
+      "beat": 1,
       "quote": "If it works",
-      "problem": "The hook opens on 'If it works' but this cut never says what might not work (the driver shortage is in the other cut), so the condition hangs.",
-      "fix": "Open on the forty-percent line instead, or add a card naming the condition (11 drivers still to hire)."
+      "problem": "The last bite opens on 'If it works', but the cut never says what might not work (the driver shortage is in the other cut), so the condition hangs.",
+      "fix": "End on the forty-percent line, or add a card naming the condition (11 drivers still to hire)."
      }
     ]
    }

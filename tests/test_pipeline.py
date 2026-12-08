@@ -35,11 +35,15 @@ def test_full_run_with_replayed_model(demo_inputs: dict[str, Path], tmp_path: Pa
     a1 = json.loads(job.p("cuts", "a1-20.json").read_text())
     nov = json.loads(job.p("analysis", "novelty.json").read_text())
     assert nov["units"][a1["beats"][0]["units"][0]]["label"] == "new"
-    # a2 is held for a real reason: its stat card states the speaker's "about forty percent" as exact
+    # a2 is held for a real reason: its title card says "most" where the speaker said "about forty percent".
+    # Its stat card dropped "about" too; the planner put the qualifier back in code instead of holding the cut
     assert renders["a2-20_9x16"]["editorial"] == "blocked"
     a2 = json.loads(job.p("cuts", "a2-20.json").read_text())
     blocks = [i for i in a2["editorial"]["issues"] if i["severity"] == "block"]
     assert blocks and all(i["by"] == "rules" and "about forty percent" in i["problem"].lower() for i in blocks)
+    assert "'most'" in blocks[0]["problem"]
+    assert [o["value"] for o in a2["overlays"] if o["type"] == "stat"] == ["About 40%"]
+    assert any("kept the speaker's qualifier" in n for n in a2.get("plan_notes", []))
     # "...getting to work on time and not." ends a sentence: no false "ends on not" hold
     assert not any("ends on" in i["problem"] for i in a2["editorial"]["issues"])
     plan = json.loads(job.p("editplans", "a1-20_9x16.json").read_text())

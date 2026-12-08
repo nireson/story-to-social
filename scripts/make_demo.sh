@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerate the README media from the offline demo (synthetic footage, replayed model replies):
-#   docs/demo.gif    the first cut as posted: title card, name tag, first bites, then the end card
+#   docs/demo.gif    the first cut as posted: title card, name tag, the first two bites, then the end card
 #   docs/frames.png  five labelled frames: title card, name tag, stat card, end card, a held cut
 #   docs/review.png  the top of the review page
 # Needs uv, ffmpeg and Chrome/Chromium (set CHROME=/path/to/chrome if it isn't found).
@@ -16,11 +16,23 @@ R="$JOB/render"
 cd "$REPO"
 mkdir -p docs
 
-# GIF: the first 9 s of the first cut, then its end card; 360 px wide, 12 fps, one shared palette
-DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$R/a1-20_9x16.mp4")
+# GIF: the first cut's opening bites, cut at the end of a bite (never mid-sentence), a short dissolve into
+# its end card; 360 px wide, 12 fps, one shared palette
+read -r CUT_AT END_AT DUR <<<"$(uv run --project "$REPO" python - "$JOB/editplans/a1-20_9x16.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1]))
+clips = [c for c in p["clips"] if c["kind"] == "sot"]
+# the end of the second bite, so the GIF finishes on a complete sentence
+cut = max(c["record_out"] for c in clips if c["beat"] <= 1)
+end = next(g for g in p["graphics"] if g["type"] == "end_card")
+print(f"{cut:.3f} {end['t0']:.3f} {p['duration']:.3f}")
+PY
+)"
+TAIL=$(echo "$DUR - $END_AT" | bc)
 ffmpeg -v error -y -i "$R/a1-20_9x16.mp4" -filter_complex \
-  "[0:v]trim=0:9,setpts=PTS-STARTPTS[a];[0:v]trim=start=$(echo "$DUR - 2.4" | bc),setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1,fps=12,scale=360:-2:flags=lanczos,split[x][y];[x]palettegen=max_colors=96:stats_mode=diff[p];[y][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  "[0:v]trim=0:$CUT_AT,setpts=PTS-STARTPTS[a];[0:v]trim=start=$END_AT,setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration=0.3:offset=$(echo "$CUT_AT - 0.3" | bc),fps=12,scale=360:-2:flags=lanczos,split[x][y];[x]palettegen=max_colors=96:stats_mode=diff[p];[y][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
   docs/demo.gif
+echo "demo.gif: ${CUT_AT}s of the cut + ${TAIL}s end card"
 
 # labelled frame strip; times come from the edit plans so each graphic is on screen
 uv run python - "$JOB" "$OUT" <<'PY'
@@ -34,7 +46,7 @@ def mid(cut, kind):
     g = [x for x in json.loads((job / "editplans" / f"{cut}_9x16.json").read_text())["graphics"] if x["type"] == kind]
     return round((g[0]["t0"] + g[0]["t1"]) / 2, 2)
 shots = [("a1-20", "hook_text", "Title card"), ("a1-20", "lower_third", "Name tag"), ("a1-20", "stat", "Stat card"),
-         ("a1-20", "end_card", "End card"), ("a2-20", "stat", "Held for review")]
+         ("a1-20", "end_card", "End card"), ("a2-20", "hook_text", "Held for review")]
 W, H, gut, lab = 324, 576, 18, 46
 strip = Image.new("RGB", (len(shots) * (W + gut) + gut, H + gut + lab), (244, 243, 239))
 d = ImageDraw.Draw(strip)

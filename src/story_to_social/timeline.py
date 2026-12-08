@@ -352,4 +352,7 @@ def add_branding(edl: dict, cfg: dict, headline: str | None) -> dict:
         )
         edl["tail_frames"] = frames
         edl["duration"] = round(total, 3)
+    badge = str(brand.get("badge") or "").strip()
+    if badge:  # last, so it draws over the end card too
+        edl["overlays"].append({"type": "badge", "text": badge, "t0": 0.0, "t1": round(float(edl["duration"]), 3)})
     return edl

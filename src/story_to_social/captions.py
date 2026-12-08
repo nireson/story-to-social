@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .textnorm import NUMWORDS
+from .textnorm import NUMWORDS, _words_to_number
 
 # words a caption should not end on, because the phrase continues ("in | between", "the | budget")
 GLUE = {
@@ -186,8 +186,8 @@ def _end_score(seg: list[dict], j: int) -> float:
         sc -= 1.2
     if _bare(nxt) in _BREAK_BEFORE:
         sc += 1.2
-    elif _bare(nxt) in ("of", "'s", "enough", "too", "though"):
-        sc -= 1.5
+    elif _bare(nxt) in ("of", "'s", "enough", "too", "though", "them", "him", "us", "me", "it", "an", "a"):
+        sc -= 1.5  # "hire | them by February", "an | hour": the object belongs with its verb
     if (re.search(r"\d", last) or _bare(last) in NUMWORDS) and UNITS.match(_bare(nxt) or nxt):
         sc -= 4  # "14 | minutes"
     if seg[j]["t0"] - seg[j - 1]["t1"] >= 0.2:
@@ -211,6 +211,8 @@ def _split_phrase(seg: list[dict], max_words: int, max_chars: int) -> list[list[
             c = 1.0 + 0.15 * max(0, 4 - k)
             if k == 1 and n > 1:
                 c += 3.0  # a one-word caption flashes by
+            elif k == 2 and n > 3:
+                c += 0.8  # so does a two-word scrap ("an hour,") when a longer chunk could hold it
             if piece[-1]["t1"] - piece[0]["t0"] < 0.5 and n > k:
                 c += 1.0
             if j < n:
@@ -222,6 +224,70 @@ def _split_phrase(seg: list[dict], max_words: int, max_chars: int) -> list[list[
         out.append(seg[prev[j] : j])
         j = prev[j]
     return out[::-1]
+
+
+_DECADES = {"twenties": 20, "thirties": 30, "forties": 40, "fifties": 50, "sixties": 60, "seventies": 70}
+_DECADES |= {"eighties": 80, "nineties": 90}
+_NUMERAL_WORDS = (NUMWORDS - {"half", "quarter", "minus"}) | {"and"}
+
+
+def _fmt_num(v: float) -> str:
+    return f"{int(v):,}" if v == int(v) else f"{v:g}"
+
+
+def numerals(words: list[dict]) -> list[dict]:
+    """Spoken numbers as the title card and stat card show them: "eleven of the thirty-two" -> "11 of the
+    32", "twenty-four dollars" -> "$24", "forty percent" -> "40%". One to nine stay words (news style),
+    unless they are money or a percentage. Years and decades ("the nineteen nineties") are left alone.
+    Each run of number words becomes one caption word timed from its first to its last word."""
+    out: list[dict] = []
+    i, n = 0, len(words)
+    while i < n:
+        toks = [t for t in re.split(r"-", _bare(words[i]["text"])) if t]
+        if not toks or not all(t in _NUMERAL_WORDS - {"and"} for t in toks):
+            out.append(words[i])
+            i += 1
+            continue
+        j, parts = i, []
+        while j < n:
+            tk = [t for t in re.split(r"-", _bare(words[j]["text"])) if t]
+            if (
+                not tk
+                or not all(t in _NUMERAL_WORDS for t in tk)
+                or (j > i and words[j].get("beat") != words[i].get("beat"))
+            ):
+                break
+            parts += tk
+            j += 1
+            if re.search(r"[,.;:!?]$", words[j - 1]["text"]):
+                break
+        while parts and parts[-1] == "and":  # "eleven and" -> the "and" belongs to the sentence
+            parts.pop()
+            j -= 1
+        nxt = _bare(words[j]["text"]) if j < n else ""
+        v = _words_to_number(parts)
+        if v is None or parts[0] in ("hundred", "thousand", "million", "billion", "grand"):  # "a half million"
+            out.extend(words[i:j])
+            i = j
+            continue
+        year = 1000 <= v <= 2099 and len(parts) >= 2 and "thousand" not in parts and "hundred" not in parts
+        money = nxt in ("dollars", "dollar", "bucks")
+        pct = nxt == "percent"
+        if nxt in _DECADES and 10 <= v <= 20:  # "the nineteen nineties" -> "the 1990s"
+            text, last = f"{int(v) * 100 + _DECADES[nxt]}s", j + 1
+        elif year:  # "twenty twenty-five" -> "2025"
+            text, last = str(int(v)), j
+        elif v < 10 and not (money or pct):
+            out.extend(words[i:j])
+            i = j
+            continue
+        else:
+            text = ("$" if money else "") + _fmt_num(v) + ("%" if pct else "")
+            last = j + (1 if money or pct else 0)
+        tail = re.search(r"[,.;:!?\"')\]]*$", words[last - 1]["text"]).group(0)
+        out.append({**words[i], "text": text + tail, "t1": words[last - 1]["t1"]})
+        i = last
+    return out
 
 
 def chunk(words: list[dict], max_words: int = 7, max_chars: int = 32, gap: float = 0.35) -> list[list[dict]]:
@@ -262,6 +328,8 @@ def cues(words: list[dict], cfg: dict, total: float) -> list[dict]:
     """[{"t0", "t1", "text"}] in output time. Each cue holds until the next starts (up to 0.6 s later)."""
     c = cfg["captions"]
     out = []
+    if c.get("numerals", True):
+        words = numerals(words)
     chunks = chunk(words, int(c.get("max_words", 7)), int(c.get("max_chars", 32)))
     for k, ch in enumerate(chunks):
         text = apply_fixes(" ".join(w["text"] for w in ch), c.get("fixes") or {})
