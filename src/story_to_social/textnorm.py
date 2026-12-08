@@ -393,7 +393,8 @@ def numbers_in(text: str, significant: bool = False) -> list[float]:
     src = fold(text)
     toks = re.findall(
         r"(?:(?<=\s)|^)-(?=\$?\d)"
-        r"|\$?\d[\d,]*(?:\.\d+)?(?:[kKmMbB%]|bn|mm)?(?:-\d[\d,]*(?:\.\d+)?)?|[A-Za-z]+",
+        # a k/m/b suffix is a scale ("$4.2M"), not the start of a unit ("6mph", "40mm" stays as written)
+        r"|\$?\d[\d,]*(?:\.\d+)?(?:(?:[kKmMbB]|bn)(?![A-Za-z])|%|mm)?(?:-\d[\d,]*(?:\.\d+)?)?|[A-Za-z]+",
         src,
     )
     out: list[float] = []

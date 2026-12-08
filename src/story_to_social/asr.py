@@ -13,10 +13,16 @@ from .textnorm import norm_token
 from .util import S2SError, log
 
 
-def transcribe(video: str | Path, cfg: dict) -> list[dict]:
+def transcribe(video: str | Path, cfg: dict, transcript_name: str | None = None) -> list[dict]:
     try:
         from faster_whisper import WhisperModel  # type: ignore[import-not-found]
     except ImportError as e:
+        if transcript_name:
+            raise S2SError(
+                f"{transcript_name} has no timestamps, so word timings must come from speech recognition, and "
+                "faster-whisper is not installed: install the extra (`uv sync --extra asr`), or pass an "
+                "SRT, VTT or JSON transcript"
+            ) from e
         raise S2SError(
             "no transcript given and faster-whisper is not installed: pass --transcript, or "
             "install the extra with `uv sync --extra asr`"

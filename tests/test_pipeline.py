@@ -35,17 +35,18 @@ def test_full_run_with_replayed_model(demo_inputs: dict[str, Path], tmp_path: Pa
     a1 = json.loads(job.p("cuts", "a1-20.json").read_text())
     nov = json.loads(job.p("analysis", "novelty.json").read_text())
     assert nov["units"][a1["beats"][0]["units"][0]]["label"] == "new"
-    # a2 is held for a real reason: its title card says "most" where the speaker said "about forty percent".
-    # Its stat card dropped "about" too; the planner put the qualifier back in code instead of holding the cut
-    assert renders["a2-20_9x16"]["editorial"] == "blocked"
+    # a2's title card said "Most riders have no car" where the speaker said "about forty percent": the planner
+    # puts the speaker's own amount on the card instead of shipping (or holding) the overstatement
     a2 = json.loads(job.p("cuts", "a2-20.json").read_text())
+    titles = [o["text"] for o in a2["overlays"] if o["type"] == "hook_text"]
+    assert titles == ["About 40% of riders have no car"]
+    assert any("title replaced in code" in n for n in a2.get("plan_notes", []))
+    # it is still held: the review names the condition the last bite depends on, which the cut leaves out
+    assert renders["a2-20_9x16"]["editorial"] == "blocked"
     blocks = [i for i in a2["editorial"]["issues"] if i["severity"] == "block"]
-    assert blocks and all(i["by"] == "rules" and "about forty percent" in i["problem"].lower() for i in blocks)
-    assert "'most'" in blocks[0]["problem"]
-    assert [o["value"] for o in a2["overlays"] if o["type"] == "stat"] == ["About 40%"]
-    assert any("kept the speaker's qualifier" in n for n in a2.get("plan_notes", []))
+    assert blocks and all(i["by"] == "model" and "u011" in i["problem"] for i in blocks)
     # "...getting to work on time and not." ends a sentence: no false "ends on not" hold
-    assert not any("ends on" in i["problem"] for i in a2["editorial"]["issues"])
+    assert not any("ends on" in i["problem"] for i in a2["editorial"]["issues"] if i["by"] == "rules")
     plan = json.loads(job.p("editplans", "a1-20_9x16.json").read_text())
     # the speaker is identified on screen, after the title card
     lt = [g for g in plan["graphics"] if g["type"] == "lower_third"]

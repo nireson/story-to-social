@@ -229,6 +229,15 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                         f'soundbite starts in the middle of a number ("{behind[-1]["text"]} | {words[w0]["text"]}")',
                         "start before the number",
                     )
+                elif scope_words(said):
+                    add(
+                        "block",
+                        "meaning",
+                        bi,
+                        f'soundbite starts mid-sentence and drops "{said}", which limits the claim '
+                        f"({', '.join(repr(x) for x in scope_words(said))})",
+                        "start the bite at the beginning of the sentence",
+                    )
                 else:
                     add(
                         "warn",
@@ -306,13 +315,24 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
         # judged per clause: "Nobody loses a job, but twelve staff lose shifts" has a negation, but not in the
         # clause a "Twelve staff lose shifts" card is about
         clauses = [c for st in srcs for c in re.split(r"[,;]\s+but\b|;", st)]
+
+        def _cl_danger(cl: str) -> bool:
+            # a sentence-initial "But"/"However" links to the line before; it doesn't qualify the claim
+            toks = [norm_token(x) for x in cl.split()]
+            while toks and (toks[0] in ("but", "however", "yet", "and", "so") or not toks[0]):
+                toks = toks[1:]
+            return any(_danger(t) for t in toks)
+
         src_neg = any(
-            any(_danger(t) for t in (norm_token(x) for x in cl.split()))
+            _cl_danger(cl)
             and len(card_stems & {stem(norm_token(x)) for x in cl.split() if len(norm_token(x)) > 3})
             >= (1 if len(clauses) == len(srcs) else 2)
             for cl in clauses
         )
-        txt_neg = any(_danger(norm_token(x)) or norm_token(x) in ("only", "no") for x in text.split())
+        txt_neg = any(
+            _danger(norm_token(x)) or norm_token(x) in ("only", "no") or norm_token(x) in APPROX or "~" in x
+            for x in text.split()
+        )
         if src_neg and not txt_neg and o["type"] in ("hook_text", "context", "label"):
             add(
                 "warn",
@@ -651,6 +671,38 @@ def _approx_before(toks: list[str], i: int) -> str | None:
 _MONEY = re.compile(r"[$€£¥]|\b(dollars?|cents?|euros?|pounds? sterling|bucks)\b", re.I)
 
 
+def scope_words(text: str) -> list[str]:
+    """Words that limit how far a claim reaches: a figure, an estimate, "most/some/only"."""
+    out = []
+    for w in (text or "").split():
+        t = norm_token(w)
+        if t in APPROX or t in SCOPE_STAT or t in ("only", "few") or _is_num_word({"text": w}):
+            out.append(t)
+    return list(dict.fromkeys(out))
+
+
+def _num_run_end(raw: list[str], toks: list[str], i: int) -> int:
+    """End (exclusive) of the figure that starts at token i: "forty percent", "one point two", and a ratio
+    read as one figure ("one in twenty", "two out of three")."""
+    j = i
+    while j < len(toks) and not (j > i and re.search(r"[,.;:]$", raw[j - 1])):
+        if _is_num_word({"text": raw[j]}) or toks[j] in ("percent", "and", "point"):
+            j += 1
+            continue
+        ratio = (
+            toks[j] in ("in", "of", "out")
+            and j + 1 < len(toks)
+            and (
+                _is_num_word({"text": raw[j + 1]})
+                or (toks[j + 1] == "of" and j + 2 < len(toks) and _is_num_word({"text": raw[j + 2]}))
+            )
+        )
+        if not ratio:
+            break
+        j += 1
+    return j
+
+
 def _approx_phrase(sources: list[str]) -> str | None:
     """The first estimate in the sources, as said ("about forty percent")."""
     for src in sources:
@@ -659,9 +711,7 @@ def _approx_phrase(sources: list[str]) -> str | None:
         for i in range(len(toks)):
             q = _approx_before(toks, i)
             if q and _is_num_word({"text": raw[i]}):
-                j = i
-                while j < len(toks) and (_is_num_word({"text": raw[j]}) or toks[j] in ("percent", "and", "point")):
-                    j += 1
+                j = _num_run_end(raw, toks, i)
                 return " ".join(x.strip(",.;:") for x in raw[i - len(q.split()) : j]).lower()
     return None
 
@@ -678,8 +728,12 @@ def dropped_approximation(text: str, sources: list[str]) -> tuple[str, str] | No
     if not shown:
         return None
     ttoks = [norm_token(x) for x in text.split()]
-    if "~" in text or any(t in APPROX for t in ttoks) or any(pair in APPROX2 for pair in itertools.pairwise(ttoks)):
-        return None  # the card keeps a qualifier
+    if (
+        "~" in text
+        or any(t in APPROX | {"over", "under"} for t in ttoks)
+        or any(pair in APPROX2 for pair in itertools.pairwise(ttoks))
+    ):
+        return None  # the card keeps a qualifier (or the bound: "kids under 6")
     for src in sources:
         raw = (src or "").split()
         toks = [norm_token(x) for x in raw]
@@ -687,9 +741,7 @@ def dropped_approximation(text: str, sources: list[str]) -> tuple[str, str] | No
             q = _approx_before(toks, i)
             if not q:
                 continue
-            j = i
-            while j < len(toks) and (_is_num_word({"text": raw[j]}) or toks[j] in ("percent", "and", "point")):
-                j += 1
+            j = _num_run_end(raw, toks, i)
             vals = numbers_in(" ".join(raw[i:j])) if j > i else []
             for v in shown:
                 if any(num_match(v, x, 0.005) for x in vals):
@@ -706,6 +758,32 @@ def qualifier_drift(text: str, sources: list[str]) -> list[str]:
         t = norm_token(w)
         if t in DRIFT_WORDS and stem(t) not in src and t not in src:
             out.append(t)
+    return list(dict.fromkeys(out))
+
+
+_TIME_WORDS = {
+    "today", "tonight", "tomorrow", "now", "soon", "immediately", "imminent", "urgent", "deadline", "expire",
+    "expires", "expiring", "expired", "ends", "ending", "yesterday", "overnight", "weekend", "midnight",
+}  # fmt: skip
+_TIME_PHRASE = re.compile(
+    r"\b(?:this|next|by) (?:week|month|year|weekend|spring|summer|fall|winter|monday|tuesday|wednesday|thursday|"
+    r"friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|"
+    r"december|\d{4})\b|\bin (?:\w+ )?(?:days|weeks|hours)\b|\bby (?:the )?end of\b",
+    re.I,
+)
+
+
+def added_time(text: str, sources: list[str]) -> list[str]:
+    """When or by-when words on a card that its sources never say ("Grant expires today" over "free this year
+    only, because of the grant"): a deadline the speaker didn't give is a new claim."""
+    src_low = " ".join(s or "" for s in sources).lower()
+    src = {stem(norm_token(w)) for w in src_low.split()} | {norm_token(w) for w in src_low.split()}
+    out = [
+        t
+        for t in (norm_token(w) for w in (text or "").split())
+        if t in _TIME_WORDS and t not in src and stem(t) not in src
+    ]
+    out += [m.group(0).lower() for m in _TIME_PHRASE.finditer(text or "") if m.group(0).lower() not in src_low]
     return list(dict.fromkeys(out))
 
 
@@ -732,6 +810,7 @@ _KIN = [
     {"people", "person", "residents", "riders", "passengers", "users", "customers", "patients", "students",
      "workers", "staff", "employees", "families", "households", "voters", "members", "folks", "kids", "children"},
     {"pay", "wage", "wages", "salary", "dollars", "hourly", "hour"},
+    {"given", "gave", "give", "distributed", "handed", "delivered", "provided", "supplied", "issued"},
 ]  # fmt: skip
 
 
@@ -886,6 +965,16 @@ def card_issues(o: dict, sources: list[str]) -> list[tuple[str, str, str]]:
         text = f"{val} {lab}"
     else:
         text = str(o.get("text", ""))
+    when_added = added_time(text, sources)
+    if when_added:
+        out.append(
+            (
+                "block" if o["type"] == "hook_text" else "warn",
+                f'{_card(o)} "{text.strip()}" says {", ".join(repr(x) for x in when_added)}, a time or deadline '
+                "the speaker didn't give",
+                "drop the time word, or use the speaker's own when",
+            )
+        )
     if o["type"] in ("hook_text", "context", "label", "stat", "subject"):
         hit = dropped_scope(text, sources)
         if hit:
@@ -1024,11 +1113,16 @@ def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     ids = {c["id"] for c in cuts}
 
-    def validate(d):
+    def validate(d, only: str | None = None):
         if not isinstance(d, dict) or not isinstance(d.get("cuts"), list):
             return ['top level must be {"cuts": [...]}']
         errs = []
         for c in d["cuts"]:
+            if not isinstance(c, dict):
+                errs.append("each entry in cuts must be an object")
+                continue
+            if only and not c.get("id"):  # one cut in the batch: a small model often leaves its id out
+                c["id"] = only
             if c.get("id") not in ids:
                 errs.append(f"unknown cut id {c.get('id')!r}")
             for i in c.get("issues", []):
@@ -1041,7 +1135,8 @@ def llm_review(cuts: list[dict], ctx) -> dict[str, list[dict]]:
         batch = cuts[k : k + 4]
         system, user = review_prompt([texts[c["id"]] for c in batch])
         try:
-            d = ctx.llm.json("review", system, user, validate=validate)
+            only = batch[0]["id"] if len(batch) == 1 else None
+            d = ctx.llm.json("review", system, user, validate=lambda d, only=only: validate(d, only))
         except Exception as e:
             log(f"  editorial model review unavailable ({e}); rules only")
             for c in batch:

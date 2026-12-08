@@ -319,7 +319,24 @@ def numerals(words: list[dict], card_values: set[float] | None = None) -> list[d
         tail = re.search(r"[,.;:!?\"')\]]*$", words[last - 1]["text"]).group(0)
         out.append({**words[i], "text": text + tail, "t1": words[last - 1]["t1"]})
         i = last
+    # a ratio reads as one figure: "one in 20" -> "1 in 20", "two of the 32" -> "2 of the 32"
+    for k in range(len(out) - 2):
+        small = _bare(out[k]["text"])
+        if small not in _DIGITS or small == "oh" or re.search(r"[,.;:!?]$", out[k]["text"]):
+            continue
+        rest = [_bare(w["text"]) for w in out[k + 1 : k + 4]]
+        for gap in (["in"], ["of"], ["out", "of"], ["of", "the"], ["out", "of", "the"]):
+            m = len(gap)
+            if rest[:m] == gap and k + 1 + m < len(out) and re.match(r"^\d", out[k + 1 + m]["text"]):
+                out[k] = {**out[k], "text": str(_DIGITS[small]) + out[k]["text"][len(small) :]}
+                break
     return out
+
+
+def numerals_text(text: str) -> str:
+    """numerals() for a line of written text (a title, a post caption)."""
+    ws = [{"text": w, "t0": 0.0, "t1": 0.0} for w in (text or "").split()]
+    return " ".join(w["text"] for w in numerals(ws))
 
 
 def chunk(words: list[dict], max_words: int = 7, max_chars: int = 32, gap: float = 0.35) -> list[list[dict]]:

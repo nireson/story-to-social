@@ -18,6 +18,7 @@ LABEL_TAG = {
     "minor": "-",
     "n/a": "",
     "question": "Q",
+    "repeat": "REPEAT",
 }
 
 
@@ -49,6 +50,8 @@ def unit_line(u: dict, nov_units: dict | None) -> str:
     extra = ""
     if r.get("new_numbers"):
         extra = f" [new numbers: {', '.join(_fmt_num(n) for n in r['new_numbers'][:4])}]"
+    if r.get("repeat_of"):
+        extra += f" [said earlier as {r['repeat_of']}; do not use]"
     if r.get("what_is_new"):
         extra += f" [new: {r['what_is_new']}]"
     rep = " (reporter)" if u.get("reporter") else ""

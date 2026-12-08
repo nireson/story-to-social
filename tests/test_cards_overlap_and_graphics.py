@@ -1,4 +1,4 @@
-"""Fourth-pass fixes: cards that say more than the speaker (a stat label that counts something else, a
+"""Cards that say more than the speaker (a stat label that counts something else, a
 title that drops "averages" or "on a weekend night"), hashtags inside the post text, pronoun-led hooks,
 short cuts filled in code, overlap shown on the page, noisy model findings, a capped reframe, balanced
 graphics lines, decimal figures in captions, and a stat that no longer loses its slot to the name tag."""

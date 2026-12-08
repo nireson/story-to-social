@@ -1,4 +1,4 @@
-"""Second round of fixes from review: job config kept for re-renders, mechanical model slips repaired in
+"""Job config kept for re-renders, mechanical model slips repaired in
 code, stat cards tied to the bite that says the number, cut-order and post-copy checks, name tags that
 must not vanish, the end card, the held watermark and the review page's commands."""
 
@@ -126,7 +126,7 @@ def test_hashtags_are_deduplicated_and_kept_to_the_brand_list(cfg: dict) -> None
 
 
 def test_angle_summaries_lose_their_unit_ids() -> None:
-    assert editor_text("using ONLY NEW units (u002 - u005) about cost") == "using ONLY NEW units about cost"
+    assert editor_text("using ONLY NEW units (u002 - u005) about cost") == "using ONLY new units about cost"
     assert "u0" not in editor_text("context from s003 and u008 - u011")
 
 

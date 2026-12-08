@@ -182,6 +182,7 @@ def _from_srt_vtt(text: str) -> list[dict]:
     text = text.replace("\r", "")
     blocks = re.split(r"\n\s*\n", text)
     ws, speaker = [], None
+    changes = 0  # broadcast captions mark each change of speaker with ">>" but never say who
     rx = re.compile(r"(" + TS + r")\s*-->\s*(" + TS + r")")
     for b in blocks:
         lines = [l for l in b.strip().split("\n") if l.strip()]
@@ -211,10 +212,12 @@ def _from_srt_vtt(text: str) -> list[dict]:
                 body = re.sub(r"\{\\[^}]*\}", "", body).strip()
                 if spk_tag:
                     speaker = spk_tag
-                if body.startswith(">>"):  # broadcast caption speaker change
+                if body.startswith(">>"):  # broadcast caption speaker change: a new, unnamed voice
                     body = body[2:].strip()
-                    speaker = None
+                    changes += 1
+                    speaker = f"S{changes}"
                 speaker, body = _speaker_prefix(body, speaker)
+                body = re.sub(r"(\d)([A-Za-z]{3,})\b", r"\1 \2", body)  # live captions: "6MILES" -> "6 MILES"
                 body = re.sub(r"^-\s*", "", body)
                 share = (end - start) * max(1, len(body)) / cue_text_len
                 if pi == len(parts) - 1:  # the last voice in the cue runs to the cue's own end time
@@ -293,6 +296,61 @@ def docx_text(path: Path) -> str:
     return "\n".join(paras)
 
 
+def _all_caps(ws: list[dict]) -> bool:
+    letters = [w["text"] for w in ws if re.search(r"[A-Za-z]{2,}", w["text"])]
+    return len(letters) >= 20 and sum(1 for t in letters if t == t.upper()) >= 0.9 * len(letters)
+
+
+def _sentence_case(ws: list[dict]) -> None:
+    """Capitalize sentence starts and "I" in recased caption text."""
+    start = True
+    for w in ws:
+        t = w["text"]
+        if start or re.fullmatch(r"i(?:'(?:m|ll|ve|d))?[,.;:!?]*", t):
+            w["text"] = t[:1].upper() + t[1:]
+        start = bool(re.search(r"[.!?][\"')\]]*$", t))
+
+
+# everyday words a story capitalizes inside names ("Johnson Space Center", "Radio Frequency Mass Gauge")
+_COMMON = set(
+    "space center centre research mass frequency range payload payloads cameras camera precise network department "
+    "office city county state national university hospital school street road river lake park airport station "
+    "service services agency program project mission science technology lab laboratory council board".split()
+)
+
+
+def recase(words: list[dict], reference: str) -> int:
+    """Names and acronyms in recased caption text, spelled the way the published story spells them
+    ("nasa" -> "NASA", "odysseus" -> "Odysseus"). Only words the story writes with capitals in mid-sentence
+    are changed. Returns how many words changed."""
+    if not any(w.get("caps") for w in words):
+        return 0
+    seen: dict[str, dict[str, int]] = {}
+    for sent in re.split(r"(?<=[.!?])\s+", reference or ""):
+        for tok in re.findall(r"[A-Za-z][\w'\-]*", sent)[1:]:
+            seen.setdefault(tok.lower(), {}).setdefault(tok, 0)
+            seen[tok.lower()][tok] += 1
+    n = 0
+    for w in words:
+        if not w.get("caps"):
+            continue
+        m = re.match(r"^([\W_]*)([A-Za-z][\w'\-]*)(.*)$", w["text"])
+        if not m:
+            continue
+        forms = seen.get(m.group(2).lower())
+        if not forms:
+            continue
+        best = max(forms, key=lambda f: forms[f])
+        capped = sum(c for f, c in forms.items() if f != f.lower())
+        # only words the story nearly always capitalizes: "NASA", "Moon"; not "space" in "Johnson Space Center"
+        if capped < 0.8 * sum(forms.values()) or m.group(2).lower() in _COMMON:
+            continue
+        if best != best.lower() and best != m.group(2):
+            w["text"] = m.group(1) + best + m.group(3)
+            n += 1
+    return n
+
+
 def load_transcript(path: str | Path) -> dict:
     p = Path(path).expanduser()
     if not p.exists():
@@ -318,6 +376,14 @@ def load_transcript(path: str | Path) -> dict:
         for w in ws:  # repair zero/negative durations
             if w["end"] is None or w["end"] <= w["start"]:
                 w["end"] = w["start"] + 0.12
+    if any(w.get("speaker") == "S1" for w in ws) and any(not w.get("speaker") for w in ws):
+        for w in ws:  # ">>" speaker changes: the voice before the first one is a speaker too
+            w["speaker"] = w.get("speaker") or "S0"
+    if _all_caps(ws):  # live broadcast captions: ALL CAPS; recased now, names fixed later from the story
+        for w in ws:
+            w["text"] = w["text"].lower()
+            w["caps"] = True
+        _sentence_case(ws)
     speakers = []
     for w in ws:
         if w.get("speaker") and w["speaker"] not in speakers:

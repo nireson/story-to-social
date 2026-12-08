@@ -27,6 +27,7 @@ LABELS = {
     "quoted": ("QUOTED", "The story quotes this"),
     "question": ("Q", "Reporter's question"),
     "minor": ("SHORT", "Too short to compare"),
+    "repeat": ("REPEAT", "Said again (the first take is used)"),
     "n/a": ("", ""),
 }
 GRAPHIC_NAMES = {
@@ -425,7 +426,8 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
         f"<h3><span class=cid>{E(c['id'])}</span>{E(c.get('title') or '')}</h3>",
         f"<div class=summary style='margin:0 0 10px'><span class='pill {E(st)}'>{E(STATUS_TEXT.get(st, st))}</span>"
         f"<span class='pill neutral'>{E(c.get('mode', '').replace('_', ' '))}</span>"
-        f"{_length(c, main, float(job.get('tolerance') or 0.25))}</div>",
+        + ("<span class='pill neutral'>planned by rules</span>" if c.get("planned_by") == "rules" else "")
+        + f"{_length(c, main, float(job.get('tolerance') or 0.25))}</div>",
         f"<p class=why>{_refs(c.get('why') or '')}</p>",
     ]
     if ed.get("approved"):
@@ -444,7 +446,13 @@ def _cut_card(c: dict, renders: dict[str, dict], nov_units: dict, job: dict) -> 
     holds = [i for i in ed.get("issues") or [] if i.get("severity") == "block"]
     if held(c) and holds:
         first = re.split(r";\s+(?:check|confirm)\b", holds[0]["problem"])[0]
+        # one line, not the finding again: the full text and its fix are the first finding below
+        cut_at = re.search(r"(?<=.{40})(?::\s|;\s|\.\s+(?=[A-Z])|(?<=\w),\s+but\s+)", first)
+        first = first[: cut_at.start()] if cut_at else first
+        if len(first) > 150:
+            first = first[:147].rsplit(" ", 1)[0].rstrip(",;:") + "..."
         more = f" (and {len(holds) - 1} more hold{'s' if len(holds) > 2 else ''})" if len(holds) > 1 else ""
+        more += " See the first finding below."
         body.append(f"<div class=heldwhy><b>Held because</b> {E(first[:1].lower() + first[1:])}{E(more)}</div>")
     body.append(_issues(c))
     if held(c):

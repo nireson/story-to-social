@@ -30,7 +30,7 @@ from .render import check_ffmpeg, render_cut
 from .speakers import is_reporter
 from .story import load_story
 from .timeline import add_branding, build_edl, span_duration
-from .transcript import load_transcript
+from .transcript import load_transcript, recase
 from .units import build_units, fix_words, mark_words
 from .util import S2SError, log, probe, read_json, tc, write_json
 
@@ -129,10 +129,12 @@ class Job:
             if tr["timing"] != "none":
                 check_transcript_fits(words, float(info["duration"]), Path(transcript).name, vp.name)
             if tr["timing"] == "none":
-                words = align_words(words, transcribe(vp, self.cfg))
+                words = align_words(words, transcribe(vp, self.cfg, Path(transcript).name))
             elif tr["timing"] == "cue":
                 words, st = snap_cue_words(words, vp, self.cfg)
                 self.meta["snap"] = st
+                if st.get("delay"):
+                    log(f"  the captions run {-st['delay']:.2f}s behind the speech (live captions); shifted to match")
                 log(
                     f"  cue timing: {st['snapped']} of {st['boundaries']} sentence/cue ends moved onto pauses "
                     "in the audio" + ("" if st["snapped"] >= st["boundaries"] else "; the rest are estimates")
@@ -140,9 +142,18 @@ class Job:
         else:
             words = transcribe(vp, self.cfg)
             self.meta["timing"] = "asr"
+        st = load_story(story, self.cfg) if story else None
+        if any(w.get("caps") for w in words):
+            names = " ".join(
+                f"x {v.get('name', '')} x {v.get('title', '')}."
+                for v in (self.cfg["brand"].get("speakers") or {}).values()
+                if isinstance(v, dict)
+            )
+            ref = " ".join(x["text"] for x in (st or {}).get("sentences", [])) + " " + names
+            n = recase(words, ref)
+            log(f"  captions were ALL CAPS: recased, with {n} names and acronyms spelled as the story spells them")
         words = mark_words(fix_words(words, self.cfg))
         write_json(self.p("analysis", "words.json"), words)
-        st = load_story(story, self.cfg) if story else None
         write_json(self.p("analysis", "story.json"), st)
         if st:
             n_body = len([x for x in st["sentences"] if not x.get("headline")])
@@ -178,8 +189,8 @@ class Job:
             fmt, reasons = detect_format(units, float(self.meta["duration"]), bool(story), bool(reporters))
         self.meta.update(format=fmt, format_reasons=reasons)
         summ = nov.get("summary") or {}
-        order = ["new", "partial", "quoted", "covered", "question", "minor"]
-        names = {"question": "questions", "minor": "short"}
+        order = ["new", "partial", "quoted", "covered", "question", "minor", "repeat"]
+        names = {"question": "questions", "minor": "short", "repeat": "said twice"}
         vs = ", ".join(
             f"{summ[k]} {names.get(k, k)}" for k in sorted(summ, key=lambda k: order.index(k) if k in order else 9)
         )
@@ -216,7 +227,8 @@ class Job:
             self.meta["fallback_reason"] = result["fallback_reason"]
         elif result["source"] == "llm":
             self.meta.pop("fallback_reason", None)
-        log(f"plan: {len(result['cuts'])} cuts via {result['source']}")
+        n = len(result["cuts"])
+        log(f"plan: {n} cut{'s' if n != 1 else ''} via {result['source']}")
         if not result["cuts"]:
             avail = sum(
                 u.get("dur_tight", u["dur"]) for u in ctx.units if not u.get("reporter") and u["n_content"] >= 3
@@ -263,7 +275,7 @@ class Job:
                 continue
             for aspect in aspects or self.cfg["plan"]["aspects"]:
                 edl = add_branding(build_edl(c, words, self.cfg, video, dur), self.cfg, self.meta.get("story_title"))
-                log(f"render: {c['id']} {aspect} ({edl['duration']:.1f}s)")
+                log(f"render: {c['id']} {aspect}, {edl['duration']:.1f} s cut")
                 r = render_cut(edl, c, self.cfg, aspect, out_dir, editorial.held(c))
                 key = f"{c['id']}_{aspect}"
                 ed = c.get("editorial") or {}

@@ -342,7 +342,24 @@ def build_units(words: list[dict], cfg: dict, reporter_labels: set[str] | None =
             ),
         }
         units.append(u)
+    mark_repeats(units)
     return units
+
+
+def mark_repeats(units: list[dict]) -> None:
+    """A line the same speaker already said (a second take, a re-asked question, a talking point said twice)
+    gets repeat_of = the first unit's id. The planner never plays both, and never offers the repeat as fill."""
+    seen: list[tuple[str, set[str], str]] = []  # (speaker, tokens, first id)
+    for u in units:
+        toks = {norm_token(t) for t in u["clean"].split()} - {""}
+        if len(toks) < 5 or u.get("reporter"):
+            continue
+        for spk, prev, uid in seen:
+            if spk == u.get("speaker") and len(toks & prev) / len(toks | prev) >= 0.85:
+                u["repeat_of"] = uid
+                break
+        else:
+            seen.append((u.get("speaker"), toks, u["id"]))
 
 
 def hook_score(u: dict, novelty: float | None, novelty_weight: float) -> float:

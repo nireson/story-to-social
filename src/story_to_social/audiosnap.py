@@ -12,7 +12,10 @@ editorial check can say which edit points to listen to.
 
 from __future__ import annotations
 
+import math
 import re
+from array import array
+from bisect import bisect_right
 from pathlib import Path
 
 from .textnorm import ends_sentence
@@ -132,11 +135,111 @@ def snap_to_pauses(
     return words, {"boundaries": len(bounds), "snapped": snapped}
 
 
+def caption_delay(words: list[dict], silences: list[tuple[float, float]], lo: float = -8.0, hi: float = 2.0) -> float:
+    """Live (broadcast) captions run seconds behind the speech. Find the shift that puts the most sentence
+    ends onto pauses in the audio; 0.0 when no shift clearly beats none."""
+    ends = [w["end"] for i, w in enumerate(words) if w.get("est") and (ends_sentence(w["text"]) or w.get("cue_end"))]
+    if len(ends) < 8 or not silences:
+        return 0.0
+    starts = [s for s, _e in silences]
+
+    def score(off: float) -> int:
+        n = 0
+        for t in ends:
+            t += off
+            k = bisect_right(starts, t + 0.15) - 1
+            if k >= 0 and silences[k][1] + 0.15 >= t:
+                n += 1
+        return n
+
+    base = score(0.0)
+    best, best_n = 0.0, base
+    for k in range(int(lo * 20), int(hi * 20) + 1):
+        off = k / 20
+        n = score(off)
+        if n > best_n:
+            best, best_n = off, n
+    return best if abs(best) >= 0.25 and best_n >= 1.3 * base + 3 else 0.0
+
+
+HOP = 0.01  # energy frame, seconds
+
+
+def energy_envelope(media: str | Path, rate: int = 8000) -> list[float]:
+    """Loudness of the audio in 10 ms frames, in dB (mono, 8 kHz is plenty to find gaps between words)."""
+    r = run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            str(media),
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            str(rate),
+            "-f",
+            "s16le",
+            "-",
+        ],
+        check=False,
+    )
+    pcm = array("h")
+    pcm.frombytes(r.stdout[: len(r.stdout) // 2 * 2])
+    n = int(rate * HOP)
+    out = []
+    for k in range(0, len(pcm) - n + 1, n):
+        ms = sum(x * x for x in pcm[k : k + n]) / n
+        out.append(10 * math.log10(ms + 1.0))
+    return out
+
+
+def _dip(env: list[float], t: float, window: float, lo: float, hi: float, depth_db: float) -> float | None:
+    """Time of the quietest frame within +/-window of t (and inside lo..hi), if it is at least depth_db below
+    the loud part of the speech around it; None when the speech runs straight through."""
+    a = max(0, int((max(lo, t - window)) / HOP))
+    b = min(len(env) - 1, int(min(hi, t + window) / HOP))
+    if b <= a:
+        return None
+    k = min(range(a, b + 1), key=lambda i: (env[i], abs(i * HOP - t)))
+    around = sorted(env[max(0, k - 40) : k + 41])
+    loud = around[int(len(around) * 0.9)] if around else env[k]
+    return round(k * HOP + HOP / 2, 3) if loud - env[k] >= depth_db else None
+
+
+def refine_word_edges(words: list[dict], env: list[float], window: float = 0.15, depth_db: float = 20.0) -> int:
+    """Estimated word starts that no pause anchored (a bite trimmed mid-sentence, a dropped "But") go onto the
+    nearest clear dip in loudness within +/-window. A start with no dip stays an estimate, and the planner
+    and editorial checks treat it as one. Returns how many starts moved."""
+    moved = 0
+    for i in range(1, len(words)):
+        w, prev = words[i], words[i - 1]
+        if not w.get("est") or w.get("snap_start") or prev.get("speaker") != w.get("speaker"):
+            continue
+        t = _dip(env, w["start"], window, prev["start"] + 0.04, w["end"] - 0.04, depth_db)
+        if t is None:
+            continue
+        w["start"] = t
+        if not prev.get("snap_end") or prev["end"] > t:
+            prev["end"] = min(prev["end"], t) if prev.get("snap_end") else t
+        w["snap_start"] = True
+        prev["snap_end"] = True
+        moved += 1
+    return moved
+
+
 def snap_cue_words(words: list[dict], media: str | Path, cfg: dict) -> tuple[list[dict], dict]:
     """Try a few silence thresholds (quiet studio first, then noisier rooms) and keep the one that anchors
     the most sentence ends."""
     acfg = cfg.get("analysis", {})
     window = float(acfg.get("snap_window_s", 0.5))
+    delay = caption_delay(words, find_silences(media, -34, 0.08))
+    if delay:
+        words = [{**w, "start": round(max(0.0, w["start"] + delay), 3), "end": round(max(0.02, w["end"] + delay), 3)}
+                 for w in words]  # fmt: skip
     best_words = snap_to_pauses(words, [], window)[0]
     best = {"boundaries": len(_boundaries(words)), "snapped": 0, "noise_db": None}
     for db in (-40, -34, -28):
@@ -148,4 +251,8 @@ def snap_cue_words(words: list[dict], media: str | Path, cfg: dict) -> tuple[lis
             best_words, best = w2, {**st, "noise_db": db}
         if best["boundaries"] and best["snapped"] >= 0.8 * best["boundaries"]:
             break
+    best["delay"] = delay
+    env = energy_envelope(media)
+    if env:
+        best["words_snapped"] = refine_word_edges(best_words, env, float(acfg.get("word_snap_window_s", 0.15)))
     return best_words, best

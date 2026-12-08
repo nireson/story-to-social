@@ -1,4 +1,4 @@
-"""Third-pass fixes: cue-timed edit points snapped to real pauses, transcripts longer than the video,
+"""Cue-timed edit points snapped to real pauses, transcripts longer than the video,
 dependent openers ("Yes, but...", "Unless..."), the speaker's qualifier kept in code, best-of-rounds
 tie-breaking, model holds that name no error, short factual lines, caption numerals, and frame sizes."""
 

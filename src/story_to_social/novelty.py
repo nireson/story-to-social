@@ -13,6 +13,7 @@ Optional: one batched LLM call settles the borderline units (paraphrases the wor
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from difflib import SequenceMatcher
 
@@ -49,7 +50,12 @@ def label_for(cov: float, th: dict) -> str:
 def score(units: list[dict], story: dict | None, cfg: dict, llm=None) -> dict:
     th = cfg["analysis"]["thresholds"]
     if not story:
-        res = {u["id"]: {"label": "n/a", "coverage": None, "novelty": None} for u in units}
+        res = {
+            u["id"]: {"label": "repeat", "coverage": None, "novelty": None, "repeat_of": u["repeat_of"]}
+            if u.get("repeat_of")
+            else {"label": "n/a", "coverage": None, "novelty": None}
+            for u in units
+        }
         return {"has_story": False, "units": res, "summary": {}}
     windows = _windows(story)
     unit_stems = {u["id"]: content_stems(u["clean"]) for u in units}
@@ -117,6 +123,7 @@ def score(units: list[dict], story: dict | None, cfg: dict, llm=None) -> dict:
             u
             for u in units
             if not u.get("reporter")
+            and not u.get("repeat_of")
             and (
                 res[u["id"]]["label"] == "partial"
                 or (res[u["id"]]["label"] == "new" and (res[u["id"]]["coverage"] or 0) >= th["partial"] * 0.6)
@@ -127,6 +134,8 @@ def score(units: list[dict], story: dict | None, cfg: dict, llm=None) -> dict:
     for u in units:  # the reporter's own questions are not material the story "left out"
         if u.get("reporter"):
             res[u["id"]].update(label="question", novelty=None)
+        elif u.get("repeat_of") and u["repeat_of"] in res:  # said again: the first take carries the label
+            res[u["id"]].update(label="repeat", novelty=0.0, repeat_of=u["repeat_of"])
     counts = Counter(r["label"] for r in res.values())
     return {"has_story": True, "units": res, "summary": dict(counts)}
 
@@ -144,7 +153,7 @@ def _adjudicate(units, story, res, llm, th) -> None:
     for item in out.get("units") if isinstance(out, dict) and isinstance(out.get("units"), list) else []:
         if not isinstance(item, dict):
             continue
-        r = res.get(str(item.get("id")))
+        r = res.get(_uid(item.get("id")))
         verdict = str(item.get("in_story") or "").strip().lower()
         if not r or verdict not in m:
             continue
@@ -169,6 +178,12 @@ def _adjudicate(units, story, res, llm, th) -> None:
             r["story_ref"] = item["story_ref"]
 
 
+def _uid(x) -> str:
+    """'u21' and 'U021' are how small models write u021."""
+    m = re.match(r"^\s*u0*(\d+)\s*$", str(x or ""), re.I)
+    return f"u{int(m.group(1)):03d}" if m else str(x)
+
+
 def _validate_adj(ids):
     def v(d):
         errs = []
@@ -178,7 +193,7 @@ def _validate_adj(ids):
             if not isinstance(it, dict):
                 errs.append("each entry must be an object")
                 continue
-            if it.get("id") not in ids:
+            if _uid(it.get("id")) not in ids:
                 errs.append(f"unknown unit id {it.get('id')!r}")
             if it.get("in_story") not in ("yes", "partly", "no"):
                 errs.append(f"{it.get('id')}: in_story must be yes|partly|no")
@@ -200,6 +215,7 @@ def packed(units: list[dict], nov: dict) -> str:
             "minor": "  - ",
             "n/a": "    ",
             "question": " Q  ",
+            "repeat": "REP ",
         }[r["label"]]
         lines.append(f"{u['id']} [{u['start']:7.2f}-{u['end']:7.2f}] {tag} {u.get('speaker') or ''}: {u['clean']}")
     return "\n".join(lines)
