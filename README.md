@@ -114,7 +114,7 @@ each, and the review page showing why each cut was made and which ones need a se
 usually means pulling stories from your CMS, encoding your style guide's rules for on-screen text, your
 graphics package, and wiring approval to where your editors already sign off;
 [docs/adapt.md](docs/adapt.md) walks through the config on the IM-1 job. I do this kind of work through
-Tidemill: [tidemillworks.com](https://tidemillworks.com).
+Tidemill: [tidemillworks.com](https://tidemillworks.com), or hire me on [Upwork](https://www.upwork.com/freelancers/~013b6b47ed435118a5).
 
 ## License
 
