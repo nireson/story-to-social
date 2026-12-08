@@ -244,26 +244,21 @@ def place_overlays(
         elif t == "stat":
             at = _find_number_time(str(ov.get("value", "")), cap_words, b0, b1)
             o["t0"] = at if at is not None else b0 + 0.25
-            o["t1"] = min(total, o["t0"] + float(g["stat_s"]), max(o["t0"] + 1.2, b1 + 0.4))
+            # long enough to read a number and its label (2 s), even if the bite ends sooner
+            o["t1"] = min(total, max(o["t0"] + float(g["stat_s"]), o["t0"] + 2.0), max(o["t0"] + 2.0, b1 + 0.4))
         elif t == "label":
             o["t0"], o["t1"] = b0, min(total, b0 + 1.8, b1 + 0.6)
         elif t == "context":
             o["t0"] = b0 + 0.15
             o["t1"] = min(total, max(o["t0"] + 2.2, min(b1, o["t0"] + 3.6)))
         elif t == "lower_third":
-            # the name can stay up while the same person keeps talking in the next beats
-            bj = bi
-            beats = cut.get("beats", [])
-            while (
-                bj + 1 < len(beat_spans)
-                and bj + 1 < len(beats)
-                and beats[bj + 1].get("type") == "sot"
-                and beats[bj + 1].get("speaker") == beats[bi].get("speaker")
-            ):
-                bj += 1
-            b1 = beat_spans[bj][1]
+            # the name can stay up while the same person keeps talking; if the title card leaves no room on
+            # this run of bites, the later runs by the same speaker are fallbacks (an ID must not vanish)
+            runs = _speaker_runs(cut.get("beats", []), beat_spans, bi)
+            b0, b1 = runs[0]
             o["t0"] = b0 + 0.35
             o["t1"] = min(total, o["t0"] + float(g["lower_third_s"]), b1)
+            o["_fallbacks"] = runs[1:]
         else:
             continue
         if o["t1"] - o["t0"] < 0.5:
@@ -283,10 +278,78 @@ def place_overlays(
             o["t0"] = busy_until + 0.15
             o["t1"] = min(total, o["t0"] + d, o["_beat_end"] + (0.0 if o["type"] == "lower_third" else 0.6))
             if o["t1"] - o["t0"] < 1.2:
-                continue
+                placed = False
+                for f0, f1 in o.get("_fallbacks") or []:  # name tag: the speaker's next run of bites
+                    t0 = max(f0 + 0.2, busy_until + 0.15)
+                    t1 = min(total, t0 + float(g["lower_third_s"]), f1)
+                    if t1 - t0 >= 1.2:
+                        o["t0"], o["t1"], o["moved"] = t0, t1, True
+                        placed = True
+                        break
+                if not placed:
+                    continue
         busy_until = o["t1"]
         keep.append(o)
     for o in keep:
         o.pop("_beat_end", None)
+        o.pop("_fallbacks", None)
         o["t0"], o["t1"] = round(o["t0"], 3), round(o["t1"], 3)
     return keep
+
+
+def _speaker_runs(beats: list[dict], beat_spans: list[tuple[float, float]], bi: int) -> list[tuple[float, float]]:
+    """(start, end) of each run of consecutive soundbites by the speaker of beat `bi`, from `bi` on."""
+    if not beats or bi >= len(beats):
+        return [beat_spans[bi]]
+    who = beats[bi].get("speaker")
+    runs: list[tuple[float, float]] = []
+    j = bi
+    while j < min(len(beats), len(beat_spans)):
+        if beats[j].get("type") == "sot" and beats[j].get("speaker") == who:
+            k = j
+            while (
+                k + 1 < min(len(beats), len(beat_spans))
+                and beats[k + 1].get("type") == "sot"
+                and beats[k + 1].get("speaker") == who
+            ):
+                k += 1
+            runs.append((beat_spans[j][0], beat_spans[k][1]))
+            j = k + 1
+        else:
+            j += 1
+    return runs or [beat_spans[bi]]
+
+
+def add_branding(edl: dict, cfg: dict, headline: str | None) -> dict:
+    """The outlet's mark for the length of the cut, then an end card pointing back to the story.
+    The end card adds graphics.end_card_s of held last frame (and silence) after the last word."""
+    brand, g = cfg.get("brand") or {}, cfg["graphics"]
+    speech = float(edl["duration"])
+    edl["speech_s"] = speech
+    name = str(brand.get("name") or "").strip()
+    for o in edl["overlays"]:
+        if o["type"] == "hook_text" and name:
+            o["kicker"] = name
+    if name and g.get("outlet_mark", True):  # the title card already carries the name
+        start = max([o["t1"] for o in edl["overlays"] if o["type"] == "hook_text"] or [0.0])
+        if speech - start > 1.0:
+            edl["overlays"].append({"type": "bug", "text": name, "t0": round(start, 3), "t1": round(speech, 3)})
+    tail = float(g.get("end_card_s", 0) or 0)
+    if tail > 0 and (name or headline):
+        fps = Fraction(edl["fps"])
+        frames = round(Fraction(tail).limit_denominator(1000) * fps)
+        total = float(Fraction(edl["frames"] + frames) / fps)
+        edl["overlays"].append(
+            {
+                "type": "end_card",
+                "outlet": name,
+                "headline": headline or "",
+                "site": str(brand.get("site") or ""),
+                "text": headline or name,
+                "t0": round(speech, 3),
+                "t1": round(total, 3),
+            }
+        )
+        edl["tail_frames"] = frames
+        edl["duration"] = round(total, 3)
+    return edl

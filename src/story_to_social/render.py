@@ -117,8 +117,12 @@ def _loudness(path: Path, target: float, tp: float) -> dict[str, float] | None:
     return vals
 
 
-def _overlay_graph(n_inputs: list[tuple[float, float, int, int]], audio: str) -> str:
+def _overlay_graph(n_inputs: list[tuple[float, float, int, int]], audio: str, tail_s: float = 0.0) -> str:
     chain, last = [], "0:v"
+    if tail_s > 0:  # hold the last frame under the end card
+        chain.append(f"[0:v]tpad=stop_mode=clone:stop_duration={tail_s + 0.1:.3f}[base]")
+        last = "base"
+        audio = f"{audio},apad"
     for k, (t0, t1, x, y) in enumerate(n_inputs, start=1):
         out = f"v{k}"
         # half-open window so back-to-back layers (per-word caption highlights) never draw on the same frame
@@ -166,7 +170,7 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
                 ov.update(name=info["name"], title=info.get("title", ""))
             png = overlay_png(ov, W, H, work / f"ov_{i:02d}.png", accent, font_path)
             layers.append((png, ov["t0"], ov["t1"], 0, 0))
-        cue_list = cap.cues(edl["words"], cfg, total)
+        cue_list = cap.cues(edl["words"], cfg, float(edl.get("speech_s", total)))
         if cfg["captions"].get("enabled", True):
             hl = cfg["captions"].get("highlight", True)
             hl_col = str(cfg["captions"].get("highlight_color") or accent)
@@ -186,7 +190,7 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
                         c["text"], W, H, work / f"cap_{i:03d}_{k:02d}.png", font_path, highlight=k, accent=hl_col
                     )
                     layers.append((png, a, b, x, y))
-        if held:
+        if held:  # over everything, end card included
             layers.append((tag_png("Held \u00b7 editorial review", W, H, work / "tag_review.png"), 0.0, total, 0, 0))
         if edl.get("scratch"):
             layers.append((tag_png("Scratch VO", W, H, work / "tag_scratch.png", "#B8860B"), 0.0, total, 0, 0))
@@ -205,7 +209,8 @@ def render_cut(edl: dict, cut: dict, cfg: dict, aspect: str, out_dir: Path, held
         inputs: list[str] = ["-i", str(joined)]
         for png, *_ in layers:
             inputs += ["-i", str(png)]
-        graph = _overlay_graph([(a, b, x, y) for _, a, b, x, y in layers], audio)
+        tail = float(Fraction(edl.get("tail_frames", 0)) / fps)
+        graph = _overlay_graph([(a, b, x, y) for _, a, b, x, y in layers], audio, tail)
         ffmpeg(
             *inputs,
             "-filter_complex",

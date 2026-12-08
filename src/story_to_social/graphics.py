@@ -193,6 +193,119 @@ def _card(
     im.alpha_composite(layer)
 
 
+def fit_font(
+    text: str, size: int, floor: int, maxw: float, font_path: str, weight: str = "bold"
+) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """The largest face from `size` down to `floor` that fits `text` on one line within `maxw`."""
+    d = ImageDraw.Draw(Image.new("L", (1, 1)))
+    s = size
+    while s > floor and _text_w(d, text, font(s, font_path, weight)) > maxw:
+        s = max(floor, int(s * 0.92))
+    return font(s, font_path, weight)
+
+
+def _fit_lines(text: str, size: int, floor: int, maxw: float, font_path: str, weight: str, max_lines: int):
+    """Shrink, then wrap: (lines, size). Used for anything a model wrote, which can be any length."""
+    s = size
+    while True:
+        f = font(s, font_path, weight)
+        lines = wrap(text, f, maxw, max_lines)
+        d = ImageDraw.Draw(Image.new("L", (1, 1)))
+        if (len(lines) <= max_lines and all(_text_w(d, x, f) <= maxw for x in lines)) or s <= floor:
+            return lines, s
+        s = max(floor, int(s * 0.9))
+
+
+def _title_card(im: Image.Image, text: str, kicker: str, accent: str, font_path: str) -> None:
+    """The hook: a full-width headline panel, centred, heavier than any other graphic so the first second
+    reads as a headline, not a lower third. The outlet sits above it in small caps."""
+    W, H = im.size
+    u = min(W, H) / 1080
+    margin = W * 0.08
+    maxw = W - 2 * margin - 2 * int(44 * u)
+    lines, size = _fit_lines(sentence_case(text), int(92 * u), int(60 * u), maxw, font_path, "bold", 3)
+    f = font(size, font_path, "bold")
+    line_h = int(size * 1.12)
+    pad_y = int(40 * u)
+    kf = font(int(30 * u), font_path, "bold")
+    k_h = int(30 * u * 1.9) if kicker else 0
+    ph = pad_y * 2 + line_h * len(lines) + k_h
+    y0 = int(H * (0.24 if H > W else 0.2))
+    layer = _canvas(W, H)
+    d = ImageDraw.Draw(layer)
+    sh = _canvas(W, H)
+    ImageDraw.Draw(sh).rectangle((margin, y0 + 10 * u, W - margin, y0 + ph + 10 * u), fill=(0, 0, 0, 120))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(18 * u)))
+    d.rectangle((margin, y0, W - margin, y0 + ph), fill=(14, 14, 16, 240))
+    d.rectangle((margin, y0 + ph - int(10 * u), W - margin, y0 + ph), fill=hex_rgba(accent))
+    y = y0 + pad_y
+    if kicker:
+        k = kicker.upper()
+        spaced = " ".join(k) if len(k) <= 22 else k
+        kw = _text_w(d, spaced, kf)
+        d.text(((W - kw) / 2, y - 6 * u), spaced, font=kf, fill=hex_rgba(accent))
+        y += k_h
+    for line in lines:
+        lw = _text_w(d, line, f)
+        d.text(((W - lw) / 2, y), line, font=f, fill=(255, 255, 255, 255))
+        y += line_h
+    im.alpha_composite(layer)
+
+
+def _end_card(im: Image.Image, ov: dict, accent: str, font_path: str) -> None:
+    """Closing slate: the outlet, the story's headline and where to read it. Full frame, so the held
+    last frame underneath doesn't matter."""
+    W, H = im.size
+    u = min(W, H) / 1080
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W, H), fill=(12, 12, 14, 244))
+    margin = W * 0.1
+    maxw = W - 2 * margin
+    outlet = str(ov.get("outlet") or "").upper()
+    head = str(ov.get("headline") or "")
+    site = str(ov.get("site") or "")
+    of = fit_font(outlet, int(46 * u), int(28 * u), maxw, font_path, "bold")
+    lines, hs = _fit_lines(head, int(70 * u), int(44 * u), maxw, font_path, "bold", 4)
+    hf = font(hs, font_path, "bold")
+    blocks_h = (int(46 * u) * 2 if outlet else 0) + int(hs * 1.16) * len(lines) + int(40 * u) * 3
+    y = (H - blocks_h) / 2 - 40 * u
+    if outlet:
+        d.text((margin, y), outlet, font=of, fill=hex_rgba(accent))
+        y += int(46 * u) * 1.5
+        d.rectangle((margin, y, margin + 120 * u, y + 8 * u), fill=hex_rgba(accent))
+        y += int(46 * u) * 0.9
+    for line in lines:
+        d.text((margin, y), line, font=hf, fill=(255, 255, 255, 255))
+        y += int(hs * 1.16)
+    y += int(40 * u) * 0.9
+    cta = f"Full story at {site}" if site else "Read the full story"
+    sf = fit_font(cta, int(40 * u), int(26 * u), maxw, font_path, "regular")
+    d.text((margin, y), cta, font=sf, fill=(214, 214, 220, 255))
+
+
+def _bug(im: Image.Image, name: str, accent: str, font_path: str) -> None:
+    """A small outlet wordmark, top right inside the platform safe area."""
+    W, H = im.size
+    u = min(W, H) / 1080
+    f = font(int(30 * u), font_path, "bold")
+    d = ImageDraw.Draw(im)
+    text = name.upper()
+    tw = _text_w(d, text, f)
+    x1 = W - W * 0.06
+    y = H * (0.065 if H > W else 0.06) + 40 * u
+    pad = 14 * u
+    d.rounded_rectangle(
+        (x1 - tw - pad * 2 - 10 * u, y - pad * 0.6, x1, y + 30 * u + pad * 0.9),
+        radius=int(8 * u),
+        fill=(10, 10, 12, 150),
+    )
+    d.rectangle(
+        (x1 - tw - pad * 2 - 10 * u, y - pad * 0.6, x1 - tw - pad * 2 - 4 * u, y + 30 * u + pad * 0.9),
+        fill=hex_rgba(accent),
+    )
+    d.text((x1 - tw - pad, y), text, font=f, fill=(255, 255, 255, 235))
+
+
 def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str = "") -> Path:
     """Render one planned graphic. Graphics sit in the upper band, away from captions and faces; the
     name tag sits just above the caption band, where news IDs usually go."""
@@ -203,28 +316,31 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
     t = ov["type"]
     maxw = W * 0.74
     if t == "hook_text":
-        size = int(84 * u)
-        lines = wrap(sentence_case(ov.get("text", "")), font(size, font_path, "bold"), maxw)
-        _card(im, [(x, size, white, "bold") for x in lines], 0, top, accent, font_path, center=True)
+        _title_card(im, ov.get("text", ""), str(ov.get("kicker") or ""), accent, font_path)
+    elif t == "end_card":
+        _end_card(im, ov, accent, font_path)
+    elif t == "bug":
+        _bug(im, str(ov.get("text") or ""), accent, font_path)
     elif t == "stat":
-        _card(
-            im,
-            [
-                (str(ov.get("value", "")), int(124 * u), white, "bold"),
-                (str(ov.get("label", "")), int(46 * u), grey, "regular"),
-            ],
-            W * 0.07,
-            top,
-            accent,
-            font_path,
-        )
+        vw = W * 0.8
+        value, label = str(ov.get("value", "")), str(ov.get("label", ""))
+        vf = fit_font(value, int(124 * u), int(72 * u), vw, font_path, "bold")
+        vsize = getattr(vf, "size", int(124 * u))
+        vlines = wrap(value, vf, vw, 2) if vsize <= int(72 * u) else [value]
+        llines, lsize = _fit_lines(label, int(46 * u), int(34 * u), vw, font_path, "regular", 2)
+        rows = [(x, vsize, white, "bold") for x in vlines] + [(x, lsize, grey, "regular") for x in llines if x]
+        _card(im, rows, W * 0.07, top, accent, font_path)
     elif t == "lower_third":
         name, title = ov.get("name") or ov.get("speaker") or "", ov.get("title") or ""
-        rows = [(name, int(58 * u), white, "bold")] + ([(title, int(40 * u), grey, "regular")] if title else [])
+        nf = fit_font(name, int(58 * u), int(40 * u), W * 0.78, font_path, "bold")
+        rows = [(name, getattr(nf, "size", int(58 * u)), white, "bold")]
+        if title:
+            tf = fit_font(title, int(40 * u), int(30 * u), W * 0.78, font_path, "regular")
+            rows.append((title, getattr(tf, "size", int(40 * u)), grey, "regular"))
         _card(im, rows, W * 0.06, H * (0.53 if H > W else 0.6), accent, font_path)
     else:  # subject, label, context
         size = int({"subject": 58, "label": 54, "context": 48}.get(t, 50) * u)
-        lines = wrap(sentence_case(ov.get("text", "")), font(size, font_path, "bold"), maxw)
+        lines, size = _fit_lines(sentence_case(ov.get("text", "")), size, int(size * 0.7), maxw, font_path, "bold", 3)
         _card(im, [(x, size, white, "bold") for x in lines], W * 0.06, top, accent, font_path)
     im.save(out)
     return out
@@ -232,25 +348,33 @@ def overlay_png(ov: dict, W: int, H: int, out: Path, accent: str, font_path: str
 
 def tag_png(text: str, W: int, H: int, out: Path, color: str = "#D7263D") -> Path:
     """A held or scratch render must be impossible to mistake for a final, even as a cropped screenshot:
-    a full-width band at the top and bottom of the frame, plus a faint diagonal watermark."""
+    a full-width band at the top and bottom of the frame, plus a diagonal watermark across the middle."""
     u = min(W, H) / 1080
     im = _canvas(W, H)
+    wm = Image.new("RGBA", (int(max(W, H) * 1.2), int(170 * u)), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(wm)
+    wf = font(int(104 * u), "", "bold")
+    label = text.upper()
+    ww = _text_w(wd, label, wf)
+    wd.text(
+        ((wm.width - ww) / 2, 18 * u),
+        label,
+        font=wf,
+        fill=(255, 255, 255, 64),
+        stroke_width=max(1, int(3 * u)),
+        stroke_fill=(0, 0, 0, 40),
+    )
+    wm = wm.rotate(58 if H > W else 24, expand=True, resample=Image.BICUBIC)
+    # crop the rotated text to the frame, then composite (paste with itself as the mask squares the alpha)
+    ox, oy = (W - wm.width) // 2, (H - wm.height) // 2
+    box = (max(0, -ox), max(0, -oy), max(0, -ox) + min(W, wm.width), max(0, -oy) + min(H, wm.height))
+    im.alpha_composite(wm.crop(box), dest=(max(0, ox), max(0, oy)))
     d = ImageDraw.Draw(im)
     f = font(int(34 * u), "", "bold")
     band = int(64 * u)
-    label = text.upper()
     for y in (0, H - band):
         d.rectangle((0, y, W, y + band), fill=hex_rgba(color, 235))
         tw = _text_w(d, label, f)
         d.text(((W - tw) / 2, y + (band - 34 * u) / 2 - 2 * u), label, font=f, fill=(255, 255, 255, 255))
-    wm = Image.new("RGBA", (int(W * 1.6), int(150 * u)), (0, 0, 0, 0))
-    wd = ImageDraw.Draw(wm)
-    wf = font(int(96 * u), "", "bold")
-    ww = _text_w(wd, label, wf)
-    wd.text(((wm.width - ww) / 2, 10 * u), label, font=wf, fill=(255, 255, 255, 46))
-    wm = wm.rotate(58 if H > W else 30, expand=True, resample=Image.BICUBIC)
-    full = _canvas(W, H)
-    full.paste(wm, ((W - wm.width) // 2, (H - wm.height) // 2), wm)
-    im = Image.alpha_composite(full, im)
     im.save(out)
     return out
