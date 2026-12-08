@@ -24,7 +24,7 @@ It is deliberately small. Before importing it:
 - The file names `video.mp4`, `transcript.srt` and `story.txt` in the Execute Command node are placeholders;
   adapt them to how your team names inbox files, or add a Code node that picks the files by extension.
 
-Two lessons from running this in production:
+Two things to plan for when it runs unattended:
 
 - Large videos should not pass through n8n's memory. If the host has Google Drive for desktop, skip the
   download step and point `s2s run --video` at the synced file instead.

@@ -15,7 +15,9 @@ cropped screenshot. `social_copy.md` and the review page mark it "do not post un
 - A soundbite that ends right before a negation or qualifier from the same speaker without a full stop
   (`...the start date is safe` | `unless we miss the hiring target`), or is cut off on one (`...and not`).
   A sentence that ends on the word (`...on time and not.`) is complete and passes.
-- A soundbite that starts right after a negation or condition (`[not] safe for the March start`).
+- A soundbite that starts right after a negation or condition (`[not] safe for the March start`), or mid-sentence
+  after words that limit the claim (`[in about one in twenty of the homes we tested,] lead was above the action
+  level`). The planner puts a trim like that back to the start of the sentence before it gets this far.
 - A soundbite that cuts a number in half.
 - Numbers on screen or in VO that don't appear in the sources the planner cited. Rounding within 1.5% is a
   warning, not a block.
@@ -25,7 +27,12 @@ cropped screenshot. `social_copy.md` and the review page mark it "do not post un
   keep the qualifier (*about, around, nearly, more than, up to...*) or attribute the figure. When a planned
   stat or title card simply drops the qualifier, the planner puts it back in code ("About 40%") and notes it,
   because small models do this on nearly every run. A title that overstates the estimate instead ("Most
-  riders have no car") is still a block, and the finding quotes what the speaker said.
+  riders have no car") is a block, and the finding quotes what the speaker said. The planner catches that
+  title too: it sends it back for repair, and if the model doesn't fix it, it puts the speaker's own amount on
+  the card ("About 40% of riders have no car") or builds a title from the hook's own words.
+- A time or deadline on a card that the speaker didn't give: "Grant expires today." over "free this year only,
+  because of the grant" (*today, now, soon, expires, deadline, this week, by March...*). It holds a title card
+  and is a warning on other cards.
 - A stat card whose label says something the speaker didn't say about that number. The speaker said "we
   could keep it open three days a week"; the card "3 / days saved" traces its 3, but "saved" comes from a
   different sentence about a different figure. A label word that asserts something (*saved, cut, lost,
@@ -103,11 +110,20 @@ repair rounds (the errors go back to the model, which returns a corrected plan):
 - angles are different stories: a cut that reuses more than 30% of another angle's soundbite time goes back
   for repair, and over 60% it is dropped if the repair doesn't fix it;
 - every named on-camera speaker gets a name tag on their first bite (added if the plan left it out);
-- no line plays twice in one cut (a repeat is dropped in code);
+- no line plays twice in one cut (a repeat is dropped in code), including a line the speaker said again
+  later in the interview: the second take is marked "said twice", never offered as fill and never played
+  after the first;
+- an opening bite never starts on a word whose start the audio doesn't confirm: with caption timing, a
+  dropped "But" or a `start_at` lands on a pause or a clear dip in loudness, or the bite starts at the
+  nearest edit point the audio does confirm;
+- a hook that leans on the sentence before it ("Unless the state loan comes through late...") starts one
+  sentence earlier when that sentence is the same speaker's and still makes a short hook;
 - cards pass the stat-label and scope checks above (a card that fails is dropped and sent back for repair);
 - no VO in formats that don't use it;
 - the last bite finishes a sentence (it is extended up to 3 s, or trimmed back to a phrase end).
 
-A graphic that fails is dropped rather than failing the cut. If no model cut survives and the backend was
+A graphic that fails is dropped rather than failing the cut. When the model's second angle fails validation, the
+planner tries a rules-only angle from the lines no kept cut uses and labels it "planned by rules" on the review
+page; the terminal says why the model's angle was dropped. If no model cut survives and the backend was
 named with `--llm`, the run stops with an error (exit code 2) and renders nothing; `--allow-fallback` lets the
 rules-only planner take over instead, and the review page carries a banner saying so.

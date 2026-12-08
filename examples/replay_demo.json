@@ -1,5 +1,5 @@
 {
- "_about": "Hand-written model replies in the shape the planner and reviewer return, so the demo runs offline without an API key. Not a recording of a live model call. The first plan reply cites a unit that does not exist (u099) on purpose, to show the validator sending the plan back for a repair round. The second angle's title card overstates the speaker ('Most riders' for 'about forty percent') on purpose, to show a rule holding the cut; its stat card drops 'about', which the planner puts back in code. The 'cards' reply answers the card check's one question per card (does it say more than the speaker did?).",
+ "_about": "Hand-written model replies in the shape the planner and reviewer return, so the demo runs offline without an API key. Not a recording of a live model call. The first plan reply cites a unit that does not exist (u099) on purpose, to show the validator sending the plan back for a repair round. The second angle's title card overstates the speaker ('Most riders' for 'about forty percent') on purpose: the planner replaces it in code with the speaker's own words, and puts back the 'about' its stat card drops. The review reply holds that cut because it ends on 'If it works...' without the condition it depends on (the driver shortage, u010 and u011). The 'cards' reply answers the card check's one question per card (does it say more than the speaker did?); after the planner's fixes, every card answers no.",
  "adjudicate": {
   "units": [
    {
@@ -312,12 +312,12 @@
     "id": "a2-20",
     "issues": [
      {
-      "severity": "warn",
+      "severity": "block",
       "kind": "meaning",
-      "beat": 1,
+      "beat": 2,
       "quote": "If it works",
-      "problem": "The last bite opens on 'If it works', but the cut never says what might not work (the driver shortage is in the other cut), so the condition hangs.",
-      "fix": "End on the forty-percent line, or add a card naming the condition (11 drivers still to hire)."
+      "problem": "The cut ends on a promise ('If it works, this is the most service that corridor has had since the nineteen nineties') and leaves out the condition it depends on: the agency is still 11 of 32 drivers short, and the start date slips unless they hire by February (u010, u011). Viewers hear the upside without the catch.",
+      "fix": "Add u010 or u011 before the last bite, or end on the night-shift line (u006)."
      }
     ]
    }
@@ -342,8 +342,8 @@
    },
    {
     "id": "c4",
-    "says_more": true,
-    "what": "'Most' goes beyond 'about forty percent'."
+    "says_more": false,
+    "what": ""
    },
    {
     "id": "c5",

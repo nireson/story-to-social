@@ -17,7 +17,7 @@ R="$JOB/render"
 cd "$REPO"
 mkdir -p docs
 
-# GIF: the first cut's opening bites, cut at the end of a bite (never mid-sentence), a short dissolve into
+# GIF: the first cut's opening bites (from 0.4 s, so the first frame already has a caption under the title), cut at the end of a bite (never mid-sentence), a short dissolve into
 # its end card; 360 px wide, 12 fps, one shared palette
 read -r CUT_AT END_AT DUR <<<"$(uv run --project "$REPO" python - "$JOB/editplans/a1-20_9x16.json" <<'PY'
 import json, sys
@@ -31,7 +31,7 @@ PY
 )"
 TAIL=$(echo "$DUR - $END_AT" | bc)
 ffmpeg -v error -y -i "$R/a1-20_9x16.mp4" -filter_complex \
-  "[0:v]trim=0:$CUT_AT,setpts=PTS-STARTPTS[a];[0:v]trim=start=$END_AT,setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration=0.3:offset=$(echo "$CUT_AT - 0.3" | bc),fps=12,scale=360:-2:flags=lanczos,split[x][y];[x]palettegen=max_colors=96:stats_mode=diff[p];[y][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  "[0:v]trim=0.4:$CUT_AT,setpts=PTS-STARTPTS[a];[0:v]trim=start=$END_AT,setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration=0.3:offset=$(echo "$CUT_AT - 0.7" | bc),fps=12,scale=360:-2:flags=lanczos,split[x][y];[x]palettegen=max_colors=96:stats_mode=diff[p];[y][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
   docs/demo.gif
 echo "demo.gif: ${CUT_AT}s of the cut + ${TAIL}s end card"
 
@@ -77,17 +77,25 @@ if [ -n "$CHROME" ]; then
   SHOT="$JOB/_shot.html"
   sed 's#</html>#<script>document.querySelectorAll("video").forEach(function(v){var i=new Image();i.src=v.getAttribute("poster");i.style.cssText="width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;display:block";v.replaceWith(i)})</script></html>#' \
     "$JOB/review.html" > "$SHOT"
-  "$CHROME" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,1760 \
+  # measure in the page itself (a DOM dump with the answer in the title), then shoot exactly that height
+  measure() {  # $1 = page, $2 = JS expression for the height in px
+    sed "s#</html>#<script>document.title='H'+Math.ceil($2)</script></html>#" "$1" > "$1.m.html"
+    "$CHROME" --headless=new --window-size=1280,900 --virtual-time-budget=4000 --dump-dom "file://$1.m.html" \
+      2>/dev/null | sed -n 's/.*<title>H\([0-9]*\)<\/title>.*/\1/p' | head -1
+  }
+  # the top of the page down to the end of the first (ready) cut
+  H=$(measure "$SHOT" 'document.querySelectorAll(".cut")[0].getBoundingClientRect().bottom+28')
+  "$CHROME" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,"${H:-1760}" \
     --virtual-time-budget=4000 --screenshot="$OUT/review.png" "file://$SHOT" 2>/dev/null
   ffmpeg -v error -y -i "$OUT/review.png" -compression_level 9 docs/review.png
-  # the held cut on its own: why it is held, the findings and the approve command
+  # the held cut on its own, with an even margin: why it is held, the findings and the approve command
   HELD="$JOB/_held.html"
-  sed 's#</html>#<script>var c=document.getElementById("cut-a2-20");document.querySelectorAll(".wrap>*").forEach(function(e){if(e!==c)e.style.display="none"});c.querySelectorAll(".tbl,.gfx,.social,details").forEach(function(e){e.style.display="none"});document.body.style.paddingTop="16px"</script></html>#' \
+  sed 's#</html>#<script>var c=document.getElementById("cut-a2-20");document.querySelectorAll(".wrap>*").forEach(function(e){if(e!==c)e.style.display="none"});c.querySelectorAll(".tbl,.gfx,.social,details").forEach(function(e){e.style.display="none"});document.body.style.padding="24px 0";document.body.style.margin="0";c.style.marginTop="0"</script></html>#' \
     "$SHOT" > "$HELD"
-  "$CHROME" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,900 \
+  H=$(measure "$HELD" 'document.getElementById("cut-a2-20").getBoundingClientRect().bottom+24')
+  "$CHROME" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,"${H:-800}" \
     --virtual-time-budget=4000 --screenshot="$OUT/held.png" "file://$HELD" 2>/dev/null
-  # trim the empty page below the card
-  ffmpeg -v error -y -i "$OUT/held.png" -vf "crop=iw:min(ih\,770)" -compression_level 9 docs/held.png
+  ffmpeg -v error -y -i "$OUT/held.png" -compression_level 9 docs/held.png
 else
   echo "Chrome/Chromium not found: skipped docs/review.png (set CHROME=...)" >&2
 fi
