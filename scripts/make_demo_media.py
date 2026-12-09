@@ -39,7 +39,8 @@ INK = (40, 40, 46)
 MUTED = (96, 96, 104)
 CREDIT = (
     "Derived frames: cuts of NASA video (public domain), made by story-to-social. NASA does not endorse these "
-    "edits. Titles and card text were written by a language model (qwen3.5:9b)."
+    "edits. Titles and card text were written by a language model (qwen3.5:9b), except one stat card corrected "
+    "by hand (docs/real/README.md)."
 )
 SOURCES = {
     "x59": "X-59 team reflects on first flight (NASA Armstrong)",
@@ -335,7 +336,12 @@ PER_SOURCE = {
     ],
     "iceland": [
         ("replay-iceland", "a1-30", "subject", "a1: subject tag (model-written)"),
-        ("replay-iceland", "a1-30", 13.6, "a1: the crop cuts NASA's burned-in name tag in half (not fixed)"),
+        (
+            "replay-iceland",
+            "a1-30",
+            13.45,
+            "a1: NASA's burned-in name tag kept whole (whole frame over a blurred fill)",
+        ),
         ("replay-iceland", "a2-30", 9.0, 'a2: held (bite drops "the bottom of that ten meters")'),
         ("replay-iceland", "a1-30", "end_card", "End card with NASA credit"),
     ],
@@ -389,12 +395,34 @@ def per_source() -> None:
         print(f"docs/real/{src}/: {sum(1 for _ in out.rglob('*') if _.is_file())} files")
 
 
+def review_views() -> None:
+    """docs/review-views.webp: the IM-1 review page at desktop and phone width, side by side, small."""
+    desk, phone = Image.open(DOCS / "review.png").convert("RGB"), Image.open(DOCS / "review-phone.png").convert("RGB")
+    dw = 860
+    desk = desk.crop((0, 0, desk.width, min(desk.height, 1240))).resize(
+        (dw, round(min(desk.height, 1240) * dw / desk.width))
+    )
+    phone = phone.crop((0, 0, phone.width, min(phone.height, 1560)))
+    phone = phone.resize((phone.width // 2, phone.height // 2))
+    pad, top = 24, 40
+    canvas = Image.new("RGB", (dw + phone.width + pad * 3, max(desk.height, phone.height) + top + pad), BG)
+    canvas.paste(desk, (pad, top))
+    canvas.paste(phone, (dw + pad * 2, top))
+    d = ImageDraw.Draw(canvas)
+    f = font(15)
+    d.text((pad, 12), "Review page, desktop", font=f, fill=MUTED)
+    d.text((dw + pad * 2, 12), "and phone", font=f, fill=MUTED)
+    canvas.save(DOCS / "review-views.webp", quality=80, method=6)
+    print(f"docs/review-views.webp: {(DOCS / 'review-views.webp').stat().st_size // 1024} KB")
+
+
 if __name__ == "__main__":
     try:
         demo_gif()
         readme_frames()
         source_vs_cut()
         review_shots()
+        review_views()
         per_source()
     finally:
         shutil.rmtree(TMP, ignore_errors=True)

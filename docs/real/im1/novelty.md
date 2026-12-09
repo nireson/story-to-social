@@ -3,7 +3,7 @@ u002 [   5.48-  10.10] NEW S0: You can see how shadowed and, you know, the terra
 u003 [  10.28-  16.58] NEW S0: That is important to understands how difficult it is to land on the surface of the Moon.
 u004 [  16.42-  18.15]   -  S0: So thanks for that image.
 u005 [  18.46-  23.60] NEW S0: Going back to I can say, it was quite phenomenal that if you think about it.
-u006 [  23.66-  37.07] PART S0: We were traveling 5,000 miles per hour, and we came down, and touched down at about 6 miles per hour with down range in traverse of about 2 miles per hour.
+u006 [  23.66-  37.07] PART S0: We were traveling 25,000 miles per hour, and we came down, and touched down at about 6 miles per hour with down range in traverse of about 2 miles per hour.
 u007 [  37.24-  44.08] NEW S0: That is walking speed, so that is kind of, just an interesting metric for you.
 u008 [  44.28-  48.32] NEW S0: We traveled two and a half times the distance to the lunar surface.
 u009 [  48.67-  55.61] NEW S0: That's about 600,000 miles due to the trajectory and the number of orbits that we have gone through.
@@ -42,7 +42,7 @@ u041 [ 246.44- 250.42] NEW S0: and why we believe in the data that I am talking 
 u042 [ 250.49- 256.80] NEW S0: Yesterday, we thought from just to clear up confusion, we thought we were up right.
 u043 [ 256.92- 262.03] COV S0: The reason was that the tanks were reading, this is the direction.
 u044 [ 262.31- 264.74] COV S0: The tanks were reading gravity on the Moon.
-u045 [ 265.21- 275.60] NEW S0: The fill levels there was still residuals in though tanks we saw those measurements that was still a telemetry so when we worked through the night to get other telemetry down.
+u045 [ 265.21- 275.60] NEW S0: The fill levels there was still residuals in the tank we saw those measurements that was stale telemetry so when we worked through the night to get other telemetry down.
 u046 [ 275.81- 285.02] NEW S0: We noticed in the Z direction, this direction, it is where we are seeing the tank, residual tank quantities so that is what tells us with certain,
 u047 [ 285.02- 293.52] NEW S0: fairly certain terms the orientation of the vehicle, and hopefully, we will get a picture here this weekend, and share it with you.
 u048 [ 293.65- 295.10]   -  S0: That is all I have.

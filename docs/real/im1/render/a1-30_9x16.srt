@@ -24,7 +24,7 @@ there was still
 
 7
 00:00:07,442 --> 00:00:09,047
-residuals in though tanks
+residuals in the tank
 
 8
 00:00:09,047 --> 00:00:10,833
@@ -32,7 +32,7 @@ we saw those measurements
 
 9
 00:00:10,833 --> 00:00:12,607
-that was still a telemetry
+that was stale telemetry
 
 10
 00:00:12,607 --> 00:00:13,977

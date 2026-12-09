@@ -55,6 +55,9 @@ cropped screenshot. `social_copy.md` and the review page mark it "do not post un
   has to point at something the tool wrote (a card, VO, post copy) or name a line the cut leaves out; a
   speaker's own complete words quoted back are a warning, and so is a "block" whose text names no error (it
   describes the line instead of saying what is wrong with it).
+- A caption number that a second transcript of the same audio doesn't have (`captions.second_transcript`).
+  NASA's live captions said "5,000 miles per hour" where the speaker said 25,000; the cross-check holds a bite
+  that plays it. Content words the second transcript doesn't have are a warning. It is a witness, not the truth.
 - A reporter's question that plays after its own answer.
 
 ## Warnings (shown, not blocking)

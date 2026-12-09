@@ -1,0 +1,82 @@
+{
+  "schema": "edit-plan/1",
+  "cut": "a1-30",
+  "title": "Proving a Doubted Concept",
+  "aspect": "9x16",
+  "width": 1080,
+  "height": 1920,
+  "fps": "30/1",
+  "duration": 27.833,
+  "clips": [
+    {
+      "beat": 0,
+      "kind": "sot",
+      "record_in": 0.0,
+      "record_out": 5.533333333333333,
+      "source": "x59.mp4",
+      "source_in": 50.717,
+      "source_out": 56.25,
+      "audio": "source"
+    },
+    {
+      "beat": 1,
+      "kind": "sot",
+      "record_in": 5.533333333333333,
+      "record_out": 15.733333333333333,
+      "source": "x59.mp4",
+      "source_in": 57.524,
+      "source_out": 67.724,
+      "audio": "source"
+    },
+    {
+      "beat": 2,
+      "kind": "sot",
+      "record_in": 15.733333333333333,
+      "record_out": 20.233333333333334,
+      "source": "x59.mp4",
+      "source_in": 16.616,
+      "source_out": 21.116,
+      "audio": "source"
+    },
+    {
+      "beat": 3,
+      "kind": "sot",
+      "record_in": 20.233333333333334,
+      "record_out": 25.333333333333332,
+      "source": "x59.mp4",
+      "source_in": 36.97,
+      "source_out": 42.07,
+      "audio": "source"
+    }
+  ],
+  "graphics": [
+    {
+      "type": "subject",
+      "text": "X-59 Proves Doubted Concept",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.5,
+      "t1": 3.3
+    },
+    {
+      "type": "end_card",
+      "text": "NASA's X-59 Completes First Flight, Prepares for More Flight Testing",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 25.333,
+      "t1": 27.833
+    },
+    {
+      "type": "badge",
+      "text": "Video: NASA",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.0,
+      "t1": 27.833
+    }
+  ],
+  "captions": "a1-30_9x16.srt"
+}

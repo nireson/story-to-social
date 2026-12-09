@@ -14,9 +14,12 @@
 #   3. the one hand edit, in jobs/edited-im1/: the tool held IM-1 cut a2-30 because its hook stopped at
 #      "and we came down," and the next bite opens "That is walking speed". An editor's fix is to let the
 #      hook run to the end of the speaker's sentence ("...touched down at about 6 miles per hour with down
-#      range in traverse of about 2 miles per hour."), recheck and re-render. Nothing else is changed by hand
+#      range in traverse of about 2 miles per hour."), recheck and re-render. The model's "5,000 mph" stat card
+#      was dropped by the caption cross-check (the speaker said 25,000); the card and the post copy's number
+#      are restored by hand with the corrected figure. Nothing else is changed by hand
 #   4. draw the media (scripts/make_demo_media.py): docs/demo.gif, docs/frames.png, docs/source-vs-cut.png,
 #      docs/review.png, docs/review-phone.png, docs/held.png, and docs/real/<source>/
+#   5. build the static demo in docs/demo/ (s2s publish: web-sized cuts, review pages, landing page)
 #
 # Needs uv, ffmpeg and Chrome/Chromium (set CHROME=/path/to/chrome if it isn't found). The phone-width
 # screenshot uses Playwright's chrome-headless-shell if it is installed (desktop Chrome won't open a window
@@ -54,6 +57,14 @@ assert hook["units"] == ["u006"] and words[hook["w1"]]["text"] == "down,", "the 
 hook["w1"] = units["u006"]["w1"]  # the end of the speaker's sentence: "...about 2 miles per hour."
 hook["text"] = " ".join(w["text"] for w in words[hook["w0"] : hook["w1"] + 1])
 hook.pop("hook_trimmed", None)
+# The model's stat card and post copy say "5,000 mph", from NASA's live caption. The cross-check against a second
+# transcript caught that (the speaker said 25,000; see examples/real/im1/config.yaml) and the tool dropped the
+# card. These two lines are written by hand, not by the model: the card is put back with the corrected number
+# and the post copy's number is corrected. Both are disclosed in docs/real/README.md.
+cut["overlays"].insert(
+    1, {"type": "stat", "beat": 0, "value": "25,000 mph", "label": "to about 6 mph", "sources": ["u006"]}
+)
+cut["social"]["caption"] = cut["social"]["caption"].replace("5,000 mph", "25,000 mph")
 p.write_text(json.dumps(cut, indent=1, ensure_ascii=False))
 print("edited a2-30 hook:", hook["text"])
 PY
@@ -61,3 +72,12 @@ uv run s2s recheck jobs/edited-im1 --replay examples/real/im1/replay.json
 uv run s2s render jobs/edited-im1 --cuts a2-30
 
 uv run python scripts/make_demo_media.py
+
+# the static demo: landing page, review pages and web-sized playable cuts (opens from disk; fits GitHub Pages)
+rm -rf docs/demo
+uv run s2s publish docs/demo x59=jobs/replay-x59 iceland=jobs/replay-iceland im1=jobs/edited-im1 -q \
+  --intro "Three NASA videos, each cut into vertical social clips that lead with what NASA's own story left out. Open a review page to play the cuts, see which lines the story already used, and why some cuts are held." \
+  --note "Video, captions and stories are NASA's (public domain). NASA did not make, review or endorse these edits." \
+  --note "Titles, subject tags, stat cards and post copy were written by a local language model (qwen3.5:9b) on a recorded run and replayed here. The IM-1 cut a2 was fixed by hand (its hook was extended, and its stat card was put back with a corrected number); both are described in docs/real/README.md." \
+  --note "Playable copies are 540 pixels wide to keep the page light; the tool renders 1080 x 1920." \
+  --credit "Video and captions: NASA (X-59 first flight, Armstrong Flight Research Center; Artemis II geology training, Johnson Space Center; IM-1 news conference, Feb. 23, 2024). Cut by story-to-social."

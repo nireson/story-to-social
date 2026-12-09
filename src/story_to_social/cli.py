@@ -1,4 +1,4 @@
-"""Command line: `s2s run | demo | render | recheck | approve | trim-captions | save-replay | doctor`."""
+"""Command line: `s2s run | demo | render | recheck | approve | publish | trim-captions | save-replay | doctor`."""
 
 from __future__ import annotations
 
@@ -107,6 +107,8 @@ def cmd_recheck(a: argparse.Namespace) -> int:
     job = Job(a.job, _job_cfg(a), replay=a.replay, shown_as=a.job)
     for c in job.review():
         print(f"{c['id']}: {c['editorial']['status']}" + (" (approved)" if c["editorial"].get("approved") else ""))
+        for line in _holds(c):
+            print(line)
     job.export()
     return 0
 
@@ -116,6 +118,30 @@ def cmd_approve(a: argparse.Namespace) -> int:
     cut = job.approve(a.cut, a.by, a.note or "")
     job.export()
     print(f"{cut['id']} approved by {a.by}. Re-render it to remove the review band: s2s render {a.job} --cuts {a.cut}")
+    return 0
+
+
+def cmd_publish(a: argparse.Namespace) -> int:
+    from .publish import publish
+
+    jobs = []
+    for spec in a.jobs:
+        name, _, path = spec.partition("=")
+        jobs.append((name, Path(path or name).expanduser()) if path else (Path(spec).name, Path(spec).expanduser()))
+    kw = {}
+    if a.title:
+        kw["title"] = a.title
+    index = publish(
+        jobs,
+        Path(a.out).expanduser(),
+        width=a.width,
+        crf=a.crf,
+        intro=a.intro or "",
+        notes=a.note,
+        credit=a.credit or "",
+        **kw,
+    )
+    print(f"{index}: {len(jobs)} job(s); open it in a browser, or put the folder on any static host")
     return 0
 
 
@@ -190,6 +216,19 @@ def cmd_save_replay(a: argparse.Namespace) -> int:
     return 0
 
 
+def _holds(cut: dict) -> list[str]:
+    """One line per reason an editor must look at a held cut."""
+    ed = cut.get("editorial") or {}
+    if ed.get("approved") or ed.get("status") != "blocked":
+        return []
+    out = []
+    for i in ed.get("issues", []):
+        if i.get("severity") == "block":
+            text = " ".join(str(i.get("problem", "")).split())
+            out.append(f"  held: {text if len(text) <= 150 else text[:149].rstrip() + chr(8230)}")
+    return out
+
+
 def _summary(job: Job, review: Path) -> None:
     cuts = {c["id"]: c for c in job.cuts()}
     for key, r in sorted((job.meta.get("renders") or {}).items()):
@@ -197,9 +236,20 @@ def _summary(job: Job, review: Path) -> None:
         status = "approved" if ed.get("approved") else ed.get("status", r.get("editorial"))
         note = " (review band still burned in: re-render)" if ed.get("approved") and r.get("held") else ""
         print(f"{key}: {r['status']}, editorial {status}{note}, QC {r['qc']['status']} -> render/{r['video']}")
+        for line in _holds(cuts.get(key.rsplit("_", 1)[0]) or {}):
+            print(line)
+    if not job.meta.get("renders"):  # a plan-and-check run: say where each cut stands
+        for cid, c in cuts.items():
+            print(f"{cid}: editorial {(c.get('editorial') or {}).get('status')}, not rendered")
+            for line in _holds(c):
+                print(line)
     if job.meta.get("planner") == "heuristic":
         print("note: planned by rules only (no model); these cuts are a starting point, not air-ready")
-    print(f"review page: {review}")
+    try:
+        shown = Path(review).resolve().relative_to(Path.cwd().resolve())
+    except ValueError:
+        shown = Path(review)
+    print(f"review page: {shown}")
 
 
 EPILOG = """examples:
@@ -267,6 +317,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--about", help="description stored in the file")
     p.add_argument("-q", "--quiet", action="store_true", help=argparse.SUPPRESS)
     p.set_defaults(fn=cmd_save_replay)
+    p = sub.add_parser("publish", help="make a static, shareable folder (landing page, review pages, web-sized cuts)")
+    p.add_argument("out", help="folder to write (index.html goes here; it is replaced per job)")
+    p.add_argument("jobs", nargs="+", help="job folders, or NAME=JOBFOLDER to name the sub-folder")
+    p.add_argument("--width", type=int, default=540, help="width of the web copies in pixels (default: 540)")
+    p.add_argument("--crf", type=int, default=30, help="x264 quality of the web copies; higher = smaller (default: 30)")
+    p.add_argument("--title", help="landing page title")
+    p.add_argument("--intro", help="one paragraph under the title")
+    p.add_argument("--note", action="append", default=[], help="a disclosure line for the landing page (repeatable)")
+    p.add_argument("--credit", help="credit and licence line in the landing page footer")
+    p.add_argument("-q", "--quiet", action="store_true", help=argparse.SUPPRESS)
+    p.set_defaults(fn=cmd_publish)
     p = sub.add_parser("doctor", help="check ffmpeg, model backend and optional extras")
     _common(p)
     p.set_defaults(fn=cmd_doctor)

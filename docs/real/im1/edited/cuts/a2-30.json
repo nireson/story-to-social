@@ -17,7 +17,7 @@
       ],
       "w0": 56,
       "w1": 86,
-      "text": "We were traveling 5,000 miles per hour, and we came down, and touched down at about 6 miles per hour with down range in traverse of about 2 miles per hour.",
+      "text": "We were traveling 25,000 miles per hour, and we came down, and touched down at about 6 miles per hour with down range in traverse of about 2 miles per hour.",
       "speaker": "S0",
       "dur": 5.2,
       "src_start": 23.663
@@ -64,7 +64,7 @@
     {
       "type": "stat",
       "beat": 0,
-      "value": "5,000 mph",
+      "value": "25,000 mph",
       "label": "to about 6 mph",
       "sources": [
         "u006"
@@ -79,7 +79,7 @@
     }
   ],
   "social": {
-    "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+    "caption": "They slowed from 25,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
     "hashtags": [
       "#SpaceX",
       "#NASA"
@@ -90,19 +90,27 @@
     "cover_text": ""
   },
   "plan_notes": [
-    "cut a2-30: stat label 'to 6 mph' -> 'to about 6 mph': kept the speaker's qualifier (\"about 6\")"
+    "cut a2-30 overlay 1: numbers ['5,000'] not found in cited sources ['u006'] (graphic dropped)"
   ],
   "editorial": {
     "status": "warn",
     "issues": [
       {
         "severity": "warn",
+        "kind": "captions",
+        "beat": 0,
+        "problem": "words the second transcript doesn't have: range",
+        "fix": "listen to the tape; add a captions.fixes entry if the caption is wrong",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
         "kind": "fact",
         "beat": null,
-        "problem": "the post caption \"They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.\" may say more than the speaker did in this cut: 'in minutes' limits the time frame, whereas the speaker describes a sequence of events (traveling 5000 mph -> catching foot -> tipping) without specifying the duration as 'minutes'",
+        "problem": "the post caption \"They slowed from 25,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.\" may say more than the speaker did in this cut: 'in minutes' limits the time frame, whereas the speaker describes a sequence of events (traveling 5000 mph -> catching foot -> tipping) without specifying the duration as 'minutes'",
         "fix": "match the card to the speaker's words",
         "by": "model",
-        "card": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it."
+        "card": "They slowed from 25,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it."
       }
     ],
     "approved": false,

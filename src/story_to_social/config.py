@@ -66,6 +66,10 @@ DEFAULTS: dict[str, Any] = {
         "highlight_color": "",  # default: the brand accent
         "fixes": {},  # caption text -> what was said: names, spellings, mis-hearings ("lanner": "lander")
         "unclear": [],  # mis-heard phrases nobody can fix from the tape: lines holding one are never used
+        # a second, independent transcript of the same audio (any format the tool reads, e.g. a local whisper
+        # run), relative to this config file. Spoken bites are compared with it: a number it doesn't have holds
+        # the cut, content words it doesn't have are a warning. "" = no cross-check
+        "second_transcript": "",
     },
     "graphics": {
         "max_per_30s": 3,
@@ -83,6 +87,10 @@ DEFAULTS: dict[str, Any] = {
         "width": 1080,  # short edge in pixels: 9x16 -> 1080x1920, 1x1 -> 1080x1080, 16x9 -> 1920x1080
         "punch_in": 1.1,  # alternate a tighter crop on every new bite and jump cut, so edits read; 1 = off
         "layout": "crop",  # crop = full-bleed centre crop | fit = whole frame over a blurred fill
+        # source-time spans [[start_s, end_s], ...] where the footage has its own burned-in name tag or lower
+        # third. The tool doesn't detect these; list them. Those stretches use the fit layout so the tag is
+        # never cut in half by the centre crop
+        "burned_in": [],
         "fps": 30,
         "crf": 20,
         "preset": "medium",
@@ -257,6 +265,12 @@ def validate(cfg: dict[str, Any]) -> dict[str, Any]:
     bad = [t for t in cfg["plan"]["targets"] if not 5 <= float(t) <= 600]
     if bad or not cfg["plan"]["targets"]:
         raise S2SError(f"plan.targets: lengths must be 5-600 seconds, got {cfg['plan']['targets']}")
+    spans = cfg["render"]["burned_in"]
+    for sp in spans:
+        if not (isinstance(sp, (list, tuple)) and len(sp) == 2 and all(isinstance(x, (int, float)) for x in sp)):
+            raise S2SError(f"render.burned_in: each span is [start_s, end_s], got {sp!r}")
+        if sp[1] <= sp[0]:
+            raise S2SError(f"render.burned_in: a span must end after it starts, got {sp!r}")
     return cfg
 
 
@@ -278,6 +292,9 @@ def load_config(
         if not isinstance(data, dict):
             raise S2SError(f"{path} must contain a YAML mapping")
         _check_tree(data, path.name)
+        sec = (data.get("captions") or {}).get("second_transcript") if isinstance(data.get("captions"), dict) else None
+        if sec and not Path(str(sec)).expanduser().is_absolute():
+            data["captions"]["second_transcript"] = str(path.expanduser().resolve().parent / str(sec))
         cfg = deep_merge(cfg, data)
     for s in sets or []:
         apply_set(cfg, s)

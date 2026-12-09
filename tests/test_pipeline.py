@@ -103,3 +103,27 @@ def test_rules_only_run_without_a_model(demo_inputs: dict[str, Path], tmp_path: 
     job.run(str(demo_inputs["video"]), str(demo_inputs["transcript"]), str(demo_inputs["story"]), render=False)
     assert job.meta["planner"] == "heuristic"
     assert job.cuts()
+
+
+def test_publish_makes_a_static_folder_with_small_playable_cuts(demo_inputs: dict[str, Path], tmp_path: Path) -> None:
+    job = Job(tmp_path / "job", _cfg(demo_inputs["brand"]), replay=str(REPLAY_DEMO))
+    job.run(str(demo_inputs["video"]), str(demo_inputs["transcript"]), str(demo_inputs["story"]))
+    out = tmp_path / "site"
+    code = main(["publish", str(out), f"bus={job.dir}", "--width", "180", "--note", "Cuts were made by a model.", "-q"])
+    assert code == 0
+    index = (out / "index.html").read_text()
+    assert "href='bus/review.html'" in index and "Cuts were made by a model." in index
+    assert "<script" not in index and "http://" not in index and "https://" not in index
+    page = (out / "bus" / "review.html").read_text()
+    # every file the review page links is in the folder, so it opens from disk or from Pages
+    import re
+
+    links = {m for m in re.findall(r"(?:href|src|poster)='([^#'][^']*)'", page) if not m.startswith("http")}
+    assert links and all((out / "bus" / link).exists() for link in links)
+    for mp4 in (out / "bus" / "render").glob("*.mp4"):
+        assert mp4.stat().st_size < (job.p("render") / mp4.name).stat().st_size
+    assert str(tmp_path) not in index + page  # no local paths leak into the shareable folder
+
+
+def test_publish_refuses_a_folder_that_is_not_a_finished_job(tmp_path: Path) -> None:
+    assert main(["publish", str(tmp_path / "site"), str(tmp_path)]) == 2

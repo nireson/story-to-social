@@ -14,9 +14,11 @@ Iceland video.
 real-source cut carries "Video: NASA" on screen and a credit line on its end card that says NASA does
 not endorse the edit (`brand.badge` and `brand.credit` in `examples/real/*/config.yaml`).
 
-**What is committed and what isn't.** Videos are not committed. `scripts/fetch_real_inputs.sh` downloads
-them from NASA's servers and checks each file's size and SHA-256 against the value recorded at first
-retrieval. Committed:
+**What is committed and what isn't.** NASA's source videos are not committed. `scripts/fetch_real_inputs.sh`
+downloads them from NASA's servers and checks each file's size and SHA-256 against the value recorded at first
+retrieval. The only committed video is the static demo (`docs/demo/`): 540-pixel-wide copies of the rendered
+cuts of those three videos, 6 clips of 27-40 s that play speech only, each with "Video: NASA" on screen and the
+credit end card. Committed:
 
 - text snapshots of the three stories (`examples/real/*/story.md`, with page furniture and press-contact
   names, phone numbers and emails removed);
@@ -25,6 +27,11 @@ retrieval. Committed:
 - derived media made by `scripts/make_demo.sh` from the rendered cuts: `docs/demo.gif` (15 s of IM-1 cut
   a2-30), `docs/frames.png`, `docs/source-vs-cut.png` (one frame of NASA's video beside the same instant in
   the cut), and screenshots of the review page (`docs/review.png`, `docs/review-phone.png`, `docs/held.png`);
+- terminal screenshots of the tool's own output when run on the IM-1 job (`docs/cli-run.png`,
+  `docs/cli-crosscheck.png`, made by `scripts/make_terminal_shots.py`), and `docs/review-views.webp`
+  (the review page, cropped from the screenshots above);
+- the static demo in `docs/demo/` (made by `s2s publish`, see above) with each job's review page and captions;
+- the second machine transcript of the IM-1 audio (`examples/real/im1/second.srt`, described under source 3);
 - per-source job output in `docs/real/<source>/`: a review-page screenshot, four derived frames, the cuts'
   caption files (NASA's caption text, re-timed), plan, cut and edit-plan JSON, the novelty report and the post
   copy.
@@ -70,8 +77,13 @@ by NASA, and are labelled that way.
 | Used for | A real job (`examples/real/im1/`); about 5 minutes of the SRT as a test fixture (`tests/fixtures/real/im1_full_excerpt.srt`) |
 
 The IM-1 caption fixes in `examples/real/im1/config.yaml` were checked against a second machine transcript
-of the same audio (whisper-large-v3-turbo, run locally). That transcript is not committed and not used as
-an input.
+of the same audio (whisper-large-v3-turbo through mlx-whisper, run locally on the 300 s clip, 2026-12-09).
+That transcript is committed as `examples/real/im1/second.srt` (segment times; a speech transcript of NASA's
+public-domain audio, with thousands separators changed to commas) and is used as the input to the tool's
+caption cross-check (`captions.second_transcript`). It is a witness, not NASA's text: the captions that play
+are still NASA's, with the fixes in the config. A 100 s excerpt is a test fixture
+(`tests/fixtures/real/im1_second_excerpt.srt`). The whisper medium and small models, run on a 14 s stretch,
+gave the same "25,000" as turbo.
 
 ## Synthetic demo
 

@@ -60,6 +60,19 @@ disagreed on went under `unclear`. A line holding an unclear phrase is tagged "d
 prompt, rejected if the model picks it anyway, never used as fill, and any cut that still plays one is held. A newsroom would keep a standing list (names on its beat, places,
 agency acronyms) and add per-job fixes on top.
 
+That check was by hand and only looked at the phrases I changed. It missed that NASA's caption had "5,000 miles per
+hour" where the speaker said 25,000. So the tool now does the second-transcript comparison itself:
+
+```yaml
+captions:
+  second_transcript: second.srt   # any format the tool reads, e.g. a local whisper run; path is relative to this file
+```
+
+Each spoken bite is compared with it. A number the second transcript doesn't have holds the cut; content words
+it doesn't have are a warning. It is a witness, not the truth: when the two disagree, someone listens, then
+adds a `captions.fixes` entry. The comparison is by words and by time within a few seconds, so it catches a
+wrong number or word, not a missing one ("a telemetry" for "stale telemetry" slipped past it).
+
 Before the fixes, the 9B model built a "1,000 miles" stat card from "THAT IS THOUSAND MILES". The tool now
 also flags a scale word with no number before it as unclear by itself.
 
@@ -70,13 +83,17 @@ graphics:
   card_band: lower      # upper (default) | lower, for tight head-and-shoulders shots
 render:
   layout: crop          # crop (centre crop) | fit (whole frame over a blurred fill)
+  burned_in: [[25.5, 29.0]]   # source seconds where the footage has its own name tag; those stretches use fit
 plan:
   targets: [30]         # seconds per cut
   angles: 2
   aspects: ["9x16"]     # also 4x5, 1x1, 16x9
 ```
 
-IM-1 uses `card_band: lower` because the upper band covered the CEO's face.
+IM-1 uses `card_band: lower` because the upper band covered the CEO's face. The Iceland video has NASA's own
+name tags burned in, each wider than a 9:16 slice, so a centre crop cut one in half. The tool doesn't detect
+burned-in graphics: you list the spans in `render.burned_in` and those stretches render whole, over a blurred
+fill, with no punch-in (the Iceland config lists four).
 
 ## 5. Editorial rules
 

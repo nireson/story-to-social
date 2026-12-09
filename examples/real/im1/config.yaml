@@ -27,6 +27,17 @@ captions:
     # the captions drop the number: "THAT IS THOUSAND MILES". The second transcript has "that's about 600,000
     # miles", which fits the sentence before it (two and a half times the distance to the Moon)
     "that is thousand miles": "That's about 600,000 miles"
+    # added 2026-12-09 after the cross-check below flagged them. Three independent whisper models (turbo, medium,
+    # small; the cross-check file keeps turbo's) all hear "25,000 miles an hour", "in the tank" and "stale
+    # telemetry"; NASA's live captions have "5,000", "though tanks" and "a telemetry". 25,000 mph is also about
+    # Earth escape speed, which fits "traveling ... and we came down". The captions lost the leading "2"
+    "traveling 5,000 miles": "traveling 25,000 miles"
+    "though tanks": "the tank"
+    "still a telemetry": "stale telemetry"
+  # a second, independent machine transcript of the same audio (whisper-large-v3-turbo, mlx-whisper, run locally
+  # 2026-12-09, segment times only; see SOURCES.md). Bites are compared with it: a number it lacks holds the
+  # cut, content words it lacks are a warning. It is a witness, not the truth
+  second_transcript: second.srt
   unclear:
     - "a was useful and as it was part"   # the second transcript has different words here
 graphics:

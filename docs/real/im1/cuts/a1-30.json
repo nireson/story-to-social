@@ -30,8 +30,8 @@
         "u046"
       ],
       "w0": 655,
-      "w1": 712,
-      "text": "The fill levels there was still residuals in though tanks we saw those measurements that was still a telemetry so when we worked through the night to get other telemetry down. We noticed in the Z direction, this direction, it is where we are seeing the tank, residual tank quantities so that is what tells us with certain,",
+      "w1": 711,
+      "text": "The fill levels there was still residuals in the tank we saw those measurements that was stale telemetry so when we worked through the night to get other telemetry down. We noticed in the Z direction, this direction, it is where we are seeing the tank, residual tank quantities so that is what tells us with certain,",
       "speaker": "S0",
       "dur": 19.58,
       "src_start": 265.208
@@ -110,6 +110,14 @@
         "beat": 1,
         "problem": "soundbite ends mid-sentence (speaker continues: \"fairly certain terms the orientation of the vehicle,\")",
         "fix": "check the bite still says what the speaker meant",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "captions",
+        "beat": 2,
+        "problem": "words the second transcript doesn't have: that",
+        "fix": "listen to the tape; add a captions.fixes entry if the caption is wrong",
         "by": "rules"
       },
       {

@@ -36,3 +36,8 @@ inputs/
 
 # committed job output from the real NASA sources (re-timed NASA caption text)
 !docs/real/**/*.srt
+# the second machine transcript used by the caption cross-check
+!examples/real/**/second.srt
+# the static demo: web-sized copies of the rendered NASA cuts and their captions (see SOURCES.md)
+!docs/demo/**/*.mp4
+!docs/demo/**/*.srt

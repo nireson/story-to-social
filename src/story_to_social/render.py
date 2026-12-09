@@ -44,12 +44,30 @@ def _video_filter(W: int, H: int, fps: str, layout: str, zoom: float, shift: flo
     return f"scale={zw}:{zh}:force_original_aspect_ratio=increase,crop={W}:{H}:x='{x}',{tail}"
 
 
+def burned_in_overlap(spans: Any, start: float, end: float) -> bool:
+    """True when the source stretch start..end overlaps a declared burned-in graphic span
+    (render.burned_in: [[start_s, end_s], ...], source time)."""
+    for sp in spans or []:
+        try:
+            a, b = float(sp[0]), float(sp[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if start < b and end > a:
+            return True
+    return False
+
+
 def _render_item(
     it: dict, k: int, W: int, H: int, fps: Fraction, cfg: dict, dst: Path, zoom: float, shift: float = 0.0
 ) -> None:
     fps_s = f"{fps.numerator}/{fps.denominator}"
     dur = float(Fraction(it["frames"]) / fps)
-    vf = _video_filter(W, H, fps_s, cfg["render"].get("layout", "crop"), zoom, shift)
+    layout = cfg["render"].get("layout", "crop")
+    if layout == "crop" and burned_in_overlap(cfg["render"].get("burned_in"), it["in"], it["in"] + dur):
+        # the source's own name tag or lower third is on screen: a centre crop would cut it in half (it is wider
+        # than a 9:16 slice), so this stretch keeps the whole picture over a blurred fill, with no punch-in
+        layout, zoom, shift = "fit", 1.0, 0.0
+    vf = _video_filter(W, H, fps_s, layout, zoom, shift)
     vf = f"[0:v]{vf},tpad=stop_mode=clone:stop_duration={dur + 1:.3f}[v]"
     fade = min(0.012, dur / 4)
     if it["audio"]:

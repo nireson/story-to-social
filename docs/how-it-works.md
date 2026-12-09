@@ -49,6 +49,7 @@ uv run s2s run --video clip.mp4 --transcript clip.srt --story https://example.co
 uv run s2s approve jobs/my-job a1-30 --by "Editor" --note "checked context"   # then re-render
 uv run s2s render jobs/my-job --cuts a1-30 --aspects 9x16,1x1
 uv run s2s recheck jobs/my-job        # after hand-editing cuts/*.json
+uv run s2s publish site jobs/my-job   # static folder: landing page, review page, web-sized playable cuts
 uv run s2s trim-captions full.srt clip.srt --start 340 --video clip.mp4       # SRT for a clip of a video
 uv run s2s save-replay jobs/my-job replay.json                               # keep a live run's replies
 uv run s2s doctor --llm ollama

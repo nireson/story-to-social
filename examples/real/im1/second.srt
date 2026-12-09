@@ -1,0 +1,179 @@
+1
+00:00:00,000 --> 00:00:06,080
+our intended landing site is but here we have a one of our public affairs cameras taking this
+
+2
+00:00:06,080 --> 00:00:12,720
+beautiful image and you see how shadowed and you know undulating the the terrain is and that's
+
+3
+00:00:12,720 --> 00:00:18,880
+important to understand how difficult it is to to land on the surface of the moon so thanks for that
+
+4
+00:00:18,880 --> 00:00:25,920
+image going back i could say that it was quite phenomenal that if you think about it we were
+
+5
+00:00:25,920 --> 00:00:35,440
+traveling 25,000 miles an hour and we came down and touched down at about six miles an hour with a
+
+6
+00:00:35,440 --> 00:00:43,840
+downrange traverse of about two miles an hour that's walking speed so that's kind of just an
+
+7
+00:00:43,840 --> 00:00:49,600
+interesting metric for you we traveled two and a half times the distance to the lunar surface that's
+
+8
+00:00:49,600 --> 00:00:55,520
+about 600,000 miles due to the trajectory and the number of orbits that we've gone through
+
+9
+00:00:57,120 --> 00:01:02,960
+in doing that and in and in performing that incredible deceleration our first of a kind
+
+10
+00:01:03,920 --> 00:01:12,960
+liquid oxygen liquid methane additively manufactured 3d printed engine burned six times for a cumulative
+
+11
+00:01:12,960 --> 00:01:19,360
+burn time of over 20 minutes it's just an incredible performing machine and we're really proud to take
+
+12
+00:01:19,360 --> 00:01:27,680
+that technology to a trl level nine i got to say something about the the team the ops teams were
+
+13
+00:01:27,680 --> 00:01:34,160
+cool under pressure for the whole seven days it was quite amazing to see them and work real space cowboys
+
+14
+00:01:34,160 --> 00:01:40,160
+and you know we worked through all the difficulties if you think back from apollo days there wasn't one
+
+15
+00:01:40,160 --> 00:01:46,880
+mission that went absolutely perfectly so you have to be adaptable you have to be innovative and you have
+
+16
+00:01:46,880 --> 00:01:52,560
+to persevere and we persevered right up until the last moments to get this soft touchdown like we wanted
+
+17
+00:01:52,560 --> 00:01:58,480
+to let me just talk briefly about attitude on the surface there's a little lander i'm going to pretend
+
+18
+00:01:58,480 --> 00:02:05,680
+that's the rock that the lander's leaning on we think we came down with like i said about six miles an
+
+19
+00:02:05,680 --> 00:02:13,680
+hour this way and about two miles an hour this way and caught a foot in the surface and and the lander has
+
+20
+00:02:13,680 --> 00:02:20,640
+tipped like this and we believe this is the surf the the orientation of the lander on the moon we're
+
+21
+00:02:20,640 --> 00:02:27,360
+getting sun moving this way around the lander so the solar rays are being powered and we believe a
+
+22
+00:02:27,360 --> 00:02:33,520
+little later we'll get solar sun on the top deck solar array the majority of our payloads are all in view
+
+23
+00:02:34,480 --> 00:02:40,560
+and we are collecting science and we've collected science along the way to the moon and i've been
+
+24
+00:02:40,560 --> 00:02:46,720
+downloading that data in particular three payloads that are positioned on the lander they have been
+
+25
+00:02:46,720 --> 00:02:55,360
+active operationally used in this um in this mission the ln1 payload out of marshall space flight center
+
+26
+00:02:55,840 --> 00:03:03,760
+we actually assisted us in determining our precise location in space orbit determination we call it
+
+27
+00:03:03,760 --> 00:03:10,960
+um using a doppler measurement that was very useful and and as it was part of the deep space network it
+
+28
+00:03:10,960 --> 00:03:16,640
+augmented our communications from our own commercial network the other one you've heard about was the
+
+29
+00:03:16,640 --> 00:03:22,880
+nasa doppler lidar from langley research center and we integrated their telemetry stream into our nav
+
+30
+00:03:22,880 --> 00:03:29,600
+application navigation application and we use that for our power descent initiation and then finally the one
+
+31
+00:03:29,600 --> 00:03:34,880
+that was very useful was a new technology out of glenn research center and that was the radio frequency
+
+32
+00:03:34,880 --> 00:03:41,360
+mass gauging and that that instrument really gave us an understanding of what what the propellant tank
+
+33
+00:03:41,360 --> 00:03:46,480
+levels were which helped us budget the amount of propellant to take us all the way safely to the surface
+
+34
+00:03:46,480 --> 00:03:55,680
+of the moon so very interesting uh mission so far as we get more telemetry and turn more things on we'll be
+
+35
+00:03:55,680 --> 00:04:02,320
+updating you over the coming days of the analysis and the reconstruction of of you know the landing uh
+
+36
+00:04:02,320 --> 00:04:07,200
+tim can comment that on that a little bit today on how we how we did the power descent all the way to
+
+37
+00:04:07,200 --> 00:04:14,240
+the surface and why we believe um in the data that i'm talking to you about today uh yesterday we thought
+
+38
+00:04:14,240 --> 00:04:20,560
+from just to clear up some confusion we thought we were upright and the reason was that the tanks were
+
+39
+00:04:20,560 --> 00:04:27,440
+reading um this is the x direction and the tanks were reading uh gravity on the moon at the fill levels
+
+40
+00:04:27,440 --> 00:04:32,400
+there were still residuals in the tank and we saw those measurements in the x direction well that was
+
+41
+00:04:32,400 --> 00:04:38,160
+stale telemetry so uh when we worked through the night to get other telemetry down we noticed that in
+
+42
+00:04:38,160 --> 00:04:44,880
+the z direction this direction is where we're seeing the tank residual tank quantities and so that's
+
+43
+00:04:44,880 --> 00:04:51,120
+what tells us with certain fairly certain terms the orientation of the vehicle and hopefully we'll get
+
+44
+00:04:51,120 --> 00:04:57,120
+a picture here uh this weekend and and share it with you millifer that's all i have thank you so much
+
+45
+00:04:57,120 --> 00:05:07,360
+steve next up we have joel kerns joel

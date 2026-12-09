@@ -17,6 +17,11 @@ captions:
   # nobody can tell from the text what was said, so the line is never used
   unclear:
     - "analog on artemis will visit"
+render:
+  # NASA's own name tags are burned into this video (source seconds, found by eye and checked frame by frame
+  # on 2026-12-09: Kelsey Young, Cindy Evans, Angela Garcia, Trevor Graff). Each is wider than a 9:16 slice, so
+  # the centre crop cut Kelsey Young's tag in half. These stretches keep the whole picture over a blurred fill.
+  burned_in: [[25.5, 29.0], [77.75, 82.0], [127.5, 132.5], [164.0, 167.0]]
 graphics:
   card_band: lower   # people fill the upper half of these field shots; cards there cover faces
 brand:

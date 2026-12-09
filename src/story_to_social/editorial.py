@@ -116,6 +116,15 @@ def lookbehind(words, w0, speaker, max_words=6):
 BACK_REF = {"that", "this", "it", "those", "these", "which", "thats", "that's", "its", "it's"}
 
 
+def _second_words(cfg: dict):
+    path = (cfg.get("captions") or {}).get("second_transcript")
+    if not path:
+        return None
+    from .crosscheck import load_second
+
+    return load_second(str(path))
+
+
 def rule_issues(cut: dict, ctx) -> list[dict]:
     ecfg = ctx.cfg["editorial"]
     words = ctx.words
@@ -161,6 +170,29 @@ def rule_issues(cut: dict, ctx) -> list[dict]:
                     "they would be burned into the video as written",
                     "listen to the tape and add a captions.fixes entry, or use another line",
                 )
+            second = _second_words(ctx.cfg)
+            if second:
+                from .crosscheck import compare, fmt_number
+
+                d = compare(words, w0, w1, second)
+                if d["numbers"]:
+                    nums = ", ".join(fmt_number(n) for n in d["numbers"])
+                    add(
+                        "block",
+                        "captions",
+                        bi,
+                        f"the captions give a number the second transcript doesn't have ({nums}); "
+                        "one of the two mis-heard it, and it would be burned into the video",
+                        "listen to the tape; fix it in captions.fixes or use another line",
+                    )
+                if d["words"]:
+                    add(
+                        "warn",
+                        "captions",
+                        bi,
+                        f"words the second transcript doesn't have: {', '.join(d['words'][:6])}",
+                        "listen to the tape; add a captions.fixes entry if the caption is wrong",
+                    )
             if bi == 0 or (bi == 1 and beats[0]["type"] != "sot"):
                 spoken = " ".join(w["text"] for w in words[w0 : min(w1, w0 + 14) + 1])
                 gm = GESTURE.search(spoken)
