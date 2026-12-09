@@ -157,15 +157,22 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     if prov == "anthropic":
         from .llm import AnthropicProvider, LLMError
 
+        model = cfg["llm"]["model"]
         try:
-            AnthropicProvider(cfg["llm"]["model"], api_key_env=str(cfg["llm"].get("api_key_env") or ""))
-            has = True
+            status, _ = AnthropicProvider(
+                model, api_key_env=str(cfg["llm"].get("api_key_env") or "")
+            ).check_credentials()
         except LLMError:
-            has = False
-        print(
-            f"{'ok' if has else 'note':<8}anthropic: {cfg['llm']['model']}"
-            + ("" if has else " (no credentials: set ANTHROPIC_API_KEY or run 'ant auth login'; rules-only planning)")
-        )
+            status = "none"
+        say = {
+            "ok": "",
+            "none": " (no credentials: set ANTHROPIC_API_KEY or run 'ant auth login'; rules-only planning)",
+            "expired": " (sign-in expired: run 'ant auth login' again; rules-only planning)",
+            "rejected": " (credentials rejected: check ANTHROPIC_API_KEY or run 'ant auth login'; rules-only planning)",
+            "network": " (could not reach the Claude API to check credentials)",
+            "error": " (could not check credentials)",
+        }[status]
+        print(f"{'ok' if status == 'ok' else 'note':<8}anthropic: {model}{say}")
     elif prov != "ollama":
         print(f"{'info':<8}llm: none (rules-only planning)")
     if prov == "ollama" or shutil.which("ollama"):

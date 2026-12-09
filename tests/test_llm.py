@@ -147,3 +147,124 @@ def test_usage_is_recorded() -> None:
 
 def test_default_model_is_sonnet() -> None:
     assert load_config()["llm"]["model"] == "claude-sonnet-5-5"
+
+
+# --- credential errors (expired sign-in, bad profile, rejected key) ---------------------------------------
+
+
+def _workload_error() -> Exception:
+    from anthropic.lib.credentials._workload import WorkloadIdentityError
+
+    return WorkloadIdentityError("user_oauth refresh failed (HTTP 400): refresh token expired")
+
+
+def _status_error(cls: type, code: int) -> Exception:
+    import httpx2 as httpx
+
+    resp = httpx.Response(code, request=httpx.Request("POST", "http://x"), json={"error": {"message": "bad"}})
+    return cls("bad", response=resp, body=None)
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        _workload_error(),
+        anthropic.CredentialsError("Credentials file not found at /home/u/.config/anthropic/x.json"),
+        _status_error(anthropic.AuthenticationError, 401),
+        _status_error(anthropic.PermissionDeniedError, 403),
+        TypeError("Could not resolve authentication method. Expected one of api_key"),
+    ],
+)
+def test_every_credential_failure_gets_the_friendly_hint(exc: Exception) -> None:
+    p, _ = _provider(exc)
+    with pytest.raises(LLMError) as ei:
+        p.complete("plan", "s", [{"role": "user", "content": "u"}])
+    assert "ant auth login" in str(ei.value)
+    assert "/home/u" not in str(ei.value)
+
+
+def test_other_type_errors_are_not_swallowed() -> None:
+    p, _ = _provider(TypeError("unexpected keyword argument 'x'"))
+    with pytest.raises(TypeError):
+        p.complete("plan", "s", [{"role": "user", "content": "u"}])
+
+
+class FakeCount:
+    def __init__(self, result: Any) -> None:
+        self.result, self.calls = result, 0
+
+    def with_options(self, **kw: Any) -> "FakeCount":
+        return self
+
+    @property
+    def messages(self) -> "FakeCount":
+        return self
+
+    def count_tokens(self, **kw: Any) -> Any:
+        self.calls += 1
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def _checker(result: Any) -> tuple[AnthropicProvider, FakeCount]:
+    p = AnthropicProvider.__new__(AnthropicProvider)
+    p.model, p._errors = "claude-sonnet-5-5", anthropic
+    fake = FakeCount(result)
+    p.client = fake  # type: ignore[assignment]
+    return p, fake
+
+
+def test_check_credentials_reports_each_state() -> None:
+    import httpx2 as httpx
+
+    assert _checker(SimpleNamespace(input_tokens=1))[0].check_credentials()[0] == "ok"
+    assert _checker(_workload_error())[0].check_credentials()[0] == "expired"
+    assert _checker(anthropic.CredentialsError("x"))[0].check_credentials()[0] == "none"
+    assert _checker(TypeError("Could not resolve authentication method"))[0].check_credentials()[0] == "none"
+    assert _checker(_status_error(anthropic.AuthenticationError, 401))[0].check_credentials()[0] == "rejected"
+    net = anthropic.APIConnectionError(request=httpx.Request("POST", "http://x"))
+    assert _checker(net)[0].check_credentials()[0] == "network"
+
+
+def test_preflight_stops_on_credential_failure_but_not_on_network_trouble() -> None:
+    import httpx2 as httpx
+
+    p, _ = _checker(_workload_error())
+    with pytest.raises(LLMError, match="ant auth login"):
+        p.preflight()
+    p, _ = _checker(anthropic.APIConnectionError(request=httpx.Request("POST", "http://x")))
+    p.preflight()  # the real call will report network trouble
+    _checker(SimpleNamespace(input_tokens=1))[0].preflight()
+
+
+def test_run_with_required_anthropic_stops_before_ingest(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from story_to_social.pipeline import Job
+
+    prov, fake = _checker(anthropic.CredentialsError("no profile"))
+    monkeypatch.setattr("story_to_social.pipeline.make_provider", lambda cfg, replay=None: prov)
+
+    def boom(*a: Any, **k: Any) -> None:
+        raise AssertionError("ingest must not run")
+
+    monkeypatch.setattr(Job, "ingest", boom)
+    job = Job(tmp_path / "job", load_config(sets=["llm.require=true"]))
+    with pytest.raises(S2SError, match="ant auth login"):
+        job.run("v.mp4", None, None)
+    assert fake.calls == 1
+
+
+def test_doctor_reports_a_real_credential_check(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import argparse
+
+    from story_to_social import cli
+
+    prov, _ = _checker(_workload_error())
+    monkeypatch.setattr("story_to_social.llm.AnthropicProvider", lambda *a, **k: prov)
+    monkeypatch.setattr(cli, "_cfg", lambda a: load_config())
+    monkeypatch.setattr("shutil.which", lambda b: "/bin/x" if b != "ollama" else None)
+    cli.cmd_doctor(argparse.Namespace())
+    out = capsys.readouterr().out
+    assert "anthropic" in out and "expired" in out and "ok      anthropic" not in out

@@ -86,7 +86,35 @@ class Provider(Protocol):
     def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str: ...
 
 
-CREDENTIAL_HINT = "Claude credentials not found or rejected: set ANTHROPIC_API_KEY or run 'ant auth login'"
+CREDENTIAL_HINT = (
+    "Claude credentials not found or rejected: set ANTHROPIC_API_KEY or run 'ant auth login' "
+    "(your sign-in may have expired)"
+)
+
+
+def _is_expired_login(exc: BaseException) -> bool:
+    """The SDK's failure to refresh an 'ant auth login' session. Its class lives in a private module, so
+    import it defensively and fall back to matching the class name if that path moves."""
+    try:
+        from anthropic.lib.credentials._workload import WorkloadIdentityError
+
+        if isinstance(exc, WorkloadIdentityError):
+            return True
+    except ImportError:
+        pass
+    return any(c.__name__ == "WorkloadIdentityError" for c in type(exc).__mro__)
+
+
+def is_credential_error(exc: BaseException) -> bool:
+    """Missing, unusable, expired or rejected credentials, as the SDK reports each of them."""
+    import anthropic
+
+    if isinstance(exc, anthropic.CredentialsError | anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return True
+    if _is_expired_login(exc):
+        return True
+    # With nothing configured the SDK raises a bare TypeError at request time.
+    return isinstance(exc, TypeError) and "authentication method" in str(exc)
 
 
 class AnthropicProvider:
@@ -115,6 +143,32 @@ class AnthropicProvider:
         self._errors = anthropic
         self.last_usage: dict[str, Any] = {}
 
+    def check_credentials(self, timeout: float = 10.0) -> tuple[str, str]:
+        """Count tokens for a one-word message, which is free, to learn whether the credentials work.
+        Returns (status, detail); status is ok, none, expired, rejected, network or error."""
+        a = self._errors
+        try:
+            self.client.with_options(timeout=timeout, max_retries=0).messages.count_tokens(
+                model=self.model, messages=[{"role": "user", "content": "hi"}]
+            )
+        except a.APIConnectionError as e:
+            return "network", type(e).__name__
+        except Exception as e:
+            if _is_expired_login(e):
+                return "expired", "sign-in expired"
+            if isinstance(e, a.AuthenticationError | a.PermissionDeniedError):
+                return "rejected", f"HTTP {e.status_code}"
+            if is_credential_error(e):
+                return "none", "no credentials"
+            return "error", type(e).__name__  # never str(e): SDK messages can carry file paths
+        return "ok", ""
+
+    def preflight(self) -> None:
+        """Stop before any work when the credentials are missing, expired or rejected. Network trouble
+        or an odd server reply is left for the real call to report."""
+        if self.check_credentials()[0] in ("none", "expired", "rejected"):
+            raise LLMError(CREDENTIAL_HINT)
+
     def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
         a = self._errors
         try:
@@ -129,7 +183,7 @@ class AnthropicProvider:
         except (a.AuthenticationError, a.PermissionDeniedError, a.CredentialsError) as e:
             raise LLMError(CREDENTIAL_HINT) from e
         except TypeError as e:  # the SDK's "Could not resolve authentication method" when nothing is configured
-            if "authentication" in str(e):
+            if is_credential_error(e):
                 raise LLMError(CREDENTIAL_HINT) from e
             raise
         except a.RateLimitError as e:
@@ -138,6 +192,10 @@ class AnthropicProvider:
             raise LLMError(f"Claude API error {e.status_code} for {task}: {e.message}") from e
         except a.APIConnectionError as e:
             raise LLMError(f"could not reach the Claude API for {task}: {e}") from e
+        except a.AnthropicError as e:  # not an API error: an expired 'ant auth login' fails on token refresh
+            if is_credential_error(e):
+                raise LLMError(CREDENTIAL_HINT) from e
+            raise
         u = getattr(resp, "usage", None)
         self.last_usage = {
             "model": getattr(resp, "model", self.model),
