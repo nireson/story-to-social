@@ -17,7 +17,9 @@ Built by Nelson Ireson, a journalist who builds AI tools. Want this for your tea
 it; this is it after my fixes (a longer hook; the model's stat card put back with a corrected number),
 <a href="docs/real/README.md#what-went-wrong-and-what-was-done">described here</a>.</sub></p>
 
-Live demo: [docs/demo/](docs/demo/index.html) (will be published on GitHub Pages). It plays the real cuts.
+Live demo: [docs/demo/](docs/demo/index.html) (will be published on GitHub Pages).
+
+The GIF is cut a2 (the speed bite). The pair below is cut a1, the one the tool held.
 
 **NASA's release led with:** "The lander is healthy, collecting solar power, and transmitting data back..."<br>
 **The cut leads with:** "And caught a foot in the surface and the lander has tipped like this." (Steve Altemus,
@@ -30,8 +32,8 @@ CEO, Intuitive Machines). No form of "tip" is in the release. The tool held that
 
 ## Why I built this
 
-A newsroom's social video is usually cut after the story and leads with the quote the story led with, so readers
-who saw the story get nothing new. This tool reads the story first, marks what the tape adds, and builds the cuts
+A newsroom's social video usually leads with the quote the story led with, so readers who saw the story get
+nothing new. This tool reads the story first, marks what the tape adds, and builds the cuts
 from that. Each cut goes through a standards editor's checks: no bite trimmed into a different meaning, no number
 on screen that isn't in a source, a visible hold on anything that fails.
 
@@ -57,8 +59,7 @@ coverage). Live runs: 2026-12-08, qwen3.5:9b through Ollama. Sources and licence
 | Artemis II crew in Iceland, 3 min 14 s (field documentary, hand-typed captions) | 153 s, 138 s | 1 ready with notes, 1 held |
 | IM-1 landing news conference, 5 min (live briefing, ALL CAPS captions) | 157 s, 126 s, 115 s | 2 held; 1 ready with notes after an editor's fix |
 
-Right on real tape: NASA's Iceland feature quotes Angela Garcia on "transformational science"; the tool labels
-that line quoted and neither cut plays it. What went wrong, and what I did:
+What went wrong on real tape, and what I did:
 
 - NASA's live caption said "5,000 miles per hour"; three whisper models hear 25,000. My first version put the
   wrong number on its hero card. The tool now compares captions with a second transcript and holds a bite whose
@@ -80,8 +81,8 @@ Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and ffmpeg.
 git clone https://github.com/nireson/story-to-social.git && cd story-to-social
 uv sync
 scripts/fetch_real_inputs.sh im1      # NASA video + captions, checked; or x59 | iceland | all
-uv run s2s run --video inputs/real/im1/im1.mp4 --transcript inputs/real/im1/im1.srt --story examples/real/im1/story.md --config examples/real/im1/config.yaml --replay examples/real/im1/replay.json --job jobs/im1
-open jobs/im1/review.html           # macOS; elsewhere, a browser
+uv run s2s run --video inputs/real/im1/im1.mp4 --transcript inputs/real/im1/im1.srt --story examples/real/im1/story.md --config examples/real/im1/config.yaml --replay examples/real/im1/replay.json --job jobs/replay-im1
+open jobs/replay-im1/review.html           # macOS; elsewhere, a browser
 uv run pytest
 ```
 

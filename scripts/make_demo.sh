@@ -65,6 +65,8 @@ cut["overlays"].insert(
     1, {"type": "stat", "beat": 0, "value": "25,000 mph", "label": "to about 6 mph", "sources": ["u006"]}
 )
 cut["social"]["caption"] = cut["social"]["caption"].replace("5,000 mph", "25,000 mph")
+# the model's one-line "why" repeated the mis-heard number and was garbled; replaced by hand
+cut["why"] = "Shows the touchdown at about 6 mph after a 25,000 mph approach, figures the story does not give. (Why-line rewritten by hand: the model's version carried a mis-heard 5,000 mph.)"
 p.write_text(json.dumps(cut, indent=1, ensure_ascii=False))
 print("edited a2-30 hook:", hook["text"])
 PY
@@ -78,6 +80,6 @@ rm -rf docs/demo
 uv run s2s publish docs/demo x59=jobs/replay-x59 iceland=jobs/replay-iceland im1=jobs/edited-im1 -q \
   --intro "Three NASA videos, each cut into vertical social clips that lead with what NASA's own story left out. Open a review page to play the cuts, see which lines the story already used, and why some cuts are held." \
   --note "Video, captions and stories are NASA's (public domain). NASA did not make, review or endorse these edits." \
-  --note "Titles, subject tags, stat cards and post copy were written by a local language model (qwen3.5:9b) on a recorded run and replayed here. The IM-1 cut a2 was fixed by hand (its hook was extended, and its stat card was put back with a corrected number); both are described in docs/real/README.md." \
+  --note "Titles, subject tags, stat cards, post copy and the one-line summaries were written by a local language model (qwen3.5:9b) on a recorded run and replayed here. The IM-1 cut a2 was fixed by hand (its hook was extended, its stat card was put back with a corrected number, and its summary line was rewritten; the model had mis-heard the number, see docs/real/README.md); both are described in docs/real/README.md." \
   --note "Playable copies are 540 pixels wide to keep the page light; the tool renders 1080 x 1920." \
   --credit "Video and captions: NASA (X-59 first flight, Armstrong Flight Research Center; Artemis II geology training, Johnson Space Center; IM-1 news conference, Feb. 23, 2024). Cut by story-to-social."

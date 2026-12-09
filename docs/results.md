@@ -65,7 +65,7 @@ edit, and redraws the README media and docs/real/.
   "But" rather than cut into a word.
 - **NASA news conference.** Live broadcast captions are ALL CAPS with `>>` for each new speaker and
   mis-hearings ("solar arrays are Boeing powered"). They are now recased, with names and acronyms spelled the
-  way the story spells them, and `>>` starts a new speaker. A trim that dropped "5,000 miles per hour" from
+  way the story spells them, and `>>` starts a new speaker. A trim that dropped "5,000 miles per hour" (as captioned; the speaker said 25,000) from
   the start of a sentence was put back.
 - **NASA sources, 2026-12-09.** A second-transcript cross-check on caption words (`captions.second_transcript`):
   a number the second transcript lacks holds the cut, content words it lacks are a warning. Declared
