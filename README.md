@@ -17,7 +17,7 @@ Built by Nelson Ireson, a journalist who builds AI tools. Want this for your tea
 titled and tagged by Claude (claude-sonnet-5-5, live run 2026-12-09); the tool rated it ready and nothing was
 edited by hand.</sub></p>
 
-Live demo: [docs/demo/](docs/demo/index.html) (will be published on GitHub Pages). It replays offline, no key.
+**Live demo: [the review page](https://nireson.github.io/story-to-social/demo/)**. It replays the recorded run, no key needed.
 
 **NASA's release led with:** "The lander is healthy, collecting solar power, and transmitting data back..."<br>
 **The cut leads with:** "Yesterday, we thought ... we thought we were up right." (Steve Altemus, CEO, Intuitive
