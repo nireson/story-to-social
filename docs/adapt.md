@@ -121,4 +121,4 @@ uv run s2s run --video inputs/real/im1/im1.mp4 --transcript inputs/real/im1/im1.
 Then change the look in `examples/real/im1/config.yaml` (an `accent` colour, a `headline`, a different
 `credit`) and run the same line into a new job folder. With `--replay` the model's replies are fixed, so the
 differences come from your config. Changes to fixes or speakers alter what the model is shown, so test those
-live: swap `--replay ...` for `--llm ollama --model qwen3.5:9b`.
+live: swap `--replay ...` for `--llm anthropic` (SDK credentials: `ANTHROPIC_API_KEY` or `ant auth login`) or `--llm ollama --model qwen3.5:9b`.

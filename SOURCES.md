@@ -24,9 +24,9 @@ credit end card. Committed:
   names, phone numbers and emails removed);
 - short caption excerpts used as test fixtures (`tests/fixtures/real/`);
 - the model replies recorded from live runs (`examples/real/*/replay.json`);
-- derived media made by `scripts/make_demo.sh` from the rendered cuts: `docs/demo.gif` (15 s of IM-1 cut
-  a2-30), `docs/frames.png`, `docs/source-vs-cut.png` (one frame of NASA's video beside the same instant in
-  the cut), and screenshots of the review page (`docs/review.png`, `docs/review-phone.png`, `docs/held.png`);
+- derived media made by `scripts/make_demo.sh` from the rendered cuts: `docs/demo.gif` (8 s of IM-1 cut
+  a2-30), `docs/frames.jpg`, `docs/source-vs-cut.jpg` (one frame of NASA's video beside the same instant in
+  the cut), and screenshots of the review page (`docs/review.png`, `docs/held.png`);
 - terminal screenshots of the tool's own output when run on the IM-1 job (`docs/cli-run.png`,
   `docs/cli-crosscheck.png`, made by `scripts/make_terminal_shots.py`), and `docs/review-views.webp`
   (the review page, cropped from the screenshots above);

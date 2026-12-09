@@ -2,55 +2,16 @@
   "schema": "s2s-cut/1",
   "id": "a1-30",
   "angle": "a1",
-  "title": "The South Pole Target",
-  "why": "Pivots from general lunar resemblance to the specific new objective: preparing for the south pole, adding a sense of 'identity' and scale missing from the story.",
+  "title": "What the crew will do with Iceland's rocks",
+  "why": "The published story covers Iceland's basalts and breccias but not the science the crew will do beyond training. The speaker says Artemis astronauts will make observations from orbit and help answer a new set of science questions. She adds that the site teaches what it takes to navigate and do a spacewalk on the lunar surface, and that it offers different kinds of volcanic products to study.",
   "target_s": 30,
   "mode": "soundbite",
   "format": "presenter",
-  "estimate_s": 24.0,
+  "estimate_s": 34.8,
   "beats": [
     {
       "type": "sot",
       "role": "hook",
-      "units": [
-        "u009"
-      ],
-      "w0": 129,
-      "w1": 151,
-      "text": "This is just a really wonderful place to learn about processes that shape the moon and to really understand what it feels like",
-      "speaker": null,
-      "dur": 5.64,
-      "src_start": 62.178
-    },
-    {
-      "type": "sot",
-      "role": "context",
-      "units": [
-        "u001"
-      ],
-      "w0": 0,
-      "w1": 5,
-      "text": "Iceland is a really wonderful place.",
-      "speaker": null,
-      "dur": 2.47,
-      "src_start": 18.526
-    },
-    {
-      "type": "sot",
-      "role": "evidence",
-      "units": [
-        "u005"
-      ],
-      "w0": 70,
-      "w1": 86,
-      "text": "Specifically for the moon, we have features here in Iceland that are geologically relevant to the moon.",
-      "speaker": null,
-      "dur": 5.22,
-      "src_start": 44.494
-    },
-    {
-      "type": "sot",
-      "role": "context",
       "units": [
         "u003"
       ],
@@ -63,39 +24,69 @@
     },
     {
       "type": "sot",
-      "role": "payoff",
+      "role": "context",
       "units": [
-        "u006"
+        "u009",
+        "u010"
       ],
-      "w0": 87,
-      "w1": 99,
-      "text": "and also just have a sense of scale and a sense of identity.",
+      "w0": 129,
+      "w1": 169,
+      "text": "This is just a really wonderful place to learn about processes that shape the moon and to really understand what it feels like and what it takes to actually navigate and do an EVA or a spacewalk on the lunar surface.",
       "speaker": null,
-      "dur": 4.12,
-      "src_start": 49.666
+      "dur": 10.16,
+      "src_start": 62.178
+    },
+    {
+      "type": "sot",
+      "role": "evidence",
+      "units": [
+        "u016",
+        "u017"
+      ],
+      "w0": 230,
+      "w1": 268,
+      "text": "we’ll be able to look at different kinds of volcanic products. be able to describe them in a way that few other places on the earth offer a variety of rock forms many of them analogous to lunar samples.",
+      "speaker": null,
+      "dur": 14.05,
+      "src_start": 101.901
+    },
+    {
+      "type": "sot",
+      "role": "button",
+      "units": [
+        "u018"
+      ],
+      "w0": 269,
+      "w1": 278,
+      "text": "It’s a real special place for doing training for geology.",
+      "speaker": null,
+      "dur": 4.04,
+      "src_start": 115.949
     }
   ],
   "overlays": [
     {
       "type": "subject",
       "beat": 0,
-      "text": "Artemis II South Pole Prep",
+      "text": "Artemis II Iceland training",
       "sources": [
-        "u002"
+        "s000"
       ]
     }
   ],
   "social": {
-    "caption": "Why Iceland? It’s a stand-in for the lunar south pole.",
+    "caption": "Artemis astronauts will help answer new Moon science questions. Iceland is where they practice for it.",
     "hashtags": [
       "#Artemis",
-      "#Space",
-      "#Science"
+      "#NASA",
+      "#Iceland",
+      "#Moon",
+      "#Geology"
     ],
     "title_options": [
-      "South Pole Prep",
-      "Why Iceland?",
-      "Lunar Analog"
+      "Why NASA trains Artemis astronauts in Iceland",
+      "Artemis II's new science questions",
+      "Iceland's volcanic rocks and the Moon"
     ],
     "cover_text": ""
   },
@@ -105,32 +96,8 @@
       {
         "severity": "warn",
         "kind": "meaning",
-        "beat": 0,
-        "problem": "soundbite ends mid-sentence (speaker continues: \"and what it takes to actually navigate and\")",
-        "fix": "check the bite still says what the speaker meant",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "meaning",
-        "beat": 2,
-        "problem": "soundbite starts mid-sentence (after \"we're really excited for human spaceflight\")",
-        "fix": "check the bite still says what the speaker meant",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "meaning",
-        "beat": 3,
-        "problem": "soundbite from 0:28.0 plays after later material (0:44.5); confirm the juxtaposition doesn't imply a link the speaker didn't make",
-        "fix": "",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "meaning",
-        "beat": 4,
-        "problem": "this bite opens on \"and\", which depends on the sentence before it (\"Specifically for the moon, we have features here in Iceland that are geologically relevant to the moon.\") that the cut leaves out",
+        "beat": 1,
+        "problem": "this bite opens on 'This', which leans on a line the cut leaves out (\"There's a reason Apollo astronauts trained here and there's a reason why we're bringing Artemis crew here now.\")",
         "fix": "add the line before it, start the bite after the opener, or move it next to what it answers",
         "by": "rules"
       },
@@ -138,10 +105,10 @@
         "severity": "warn",
         "kind": "fact",
         "beat": null,
-        "problem": "the post caption \"Why Iceland? It’s a stand-in for the lunar south pole.\" may say more than the speaker did in this cut: The card states 'It's a stand-in' as a fact, whereas the speaker only said 'Iceland is a really wonderful place' and that features are 'geologically relevant,' without explicitly defining Iceland as ...",
+        "problem": "the post caption \"Artemis astronauts will help answer new Moon science questions. Iceland is where they practice for it.\" may say more than the speaker did in this cut: The speaker only 'hopes' Artemis astronauts will help answer the science questions, but the card states it as a certain 'will help'.",
         "fix": "match the card to the speaker's words",
         "by": "model",
-        "card": "Why Iceland? It’s a stand-in for the lunar south pole."
+        "card": "Artemis astronauts will help answer new Moon science questions. Iceland is where they practice for it."
       }
     ],
     "approved": false,

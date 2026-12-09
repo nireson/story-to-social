@@ -1,75 +1,87 @@
 1
-00:00:00,000 --> 00:00:01,019
-We'll make observations
+00:00:00,000 --> 00:00:00,556
+The moon
 
 2
-00:00:01,019 --> 00:00:01,548
-from orbit,
+00:00:00,556 --> 00:00:01,819
+is an amazing place.
 
 3
-00:00:01,548 --> 00:00:02,680
-and we have a whole new
+00:00:01,819 --> 00:00:02,969
+and there are three big
 
 4
-00:00:02,680 --> 00:00:03,818
-set of science questions
-
-5
-00:00:03,818 --> 00:00:04,450
-that we hope
-
-6
-00:00:04,450 --> 00:00:05,518
-that Artemis astronauts
-
-7
-00:00:05,518 --> 00:00:06,500
-will help us answer.
-
-8
-00:00:06,500 --> 00:00:07,650
-And there are three big
-
-9
-00:00:07,650 --> 00:00:08,998
+00:00:02,969 --> 00:00:04,317
 pillars of why we are going
 
-10
-00:00:08,998 --> 00:00:09,882
+5
+00:00:04,317 --> 00:00:05,200
 back to the moon.
 
-11
-00:00:09,882 --> 00:00:11,438
-Can everybody start to see
-
-12
-00:00:11,438 --> 00:00:12,605
-maybe softball sized
-
-13
-00:00:12,605 --> 00:00:13,839
-like It’s a fantastic
-
-14
-00:00:13,839 --> 00:00:15,060
-place here in Iceland
-
-15
-00:00:15,060 --> 00:00:16,700
-to be able to train geology.
-
-16
-00:00:16,700 --> 00:00:17,321
+6
+00:00:05,200 --> 00:00:05,821
 Inspiration,
 
-17
-00:00:17,321 --> 00:00:19,195
+7
+00:00:05,821 --> 00:00:07,695
 national posture and science
 
-18
-00:00:19,195 --> 00:00:21,053
+8
+00:00:07,695 --> 00:00:09,553
 and that science is the part
 
-19
-00:00:21,053 --> 00:00:22,833
+9
+00:00:09,553 --> 00:00:11,333
 that I'm most excited about.
+
+10
+00:00:11,333 --> 00:00:11,943
+There's really
+
+11
+00:00:11,943 --> 00:00:13,412
+transformational science
+
+12
+00:00:13,412 --> 00:00:14,494
+that we can learn
+
+13
+00:00:14,494 --> 00:00:15,533
+by getting boots back
+
+14
+00:00:15,533 --> 00:00:16,173
+on the moon,
+
+15
+00:00:16,173 --> 00:00:17,053
+getting samples back
+
+16
+00:00:17,053 --> 00:00:17,850
+and being able
+
+17
+00:00:17,850 --> 00:00:18,849
+to do field geology,
+
+18
+00:00:18,849 --> 00:00:20,216
+with trained astronauts,
+
+19
+00:00:20,216 --> 00:00:21,144
+on the surface,
+
+20
+00:00:21,144 --> 00:00:22,219
+making observations
+
+21
+00:00:22,219 --> 00:00:23,635
+that only they can make
+
+22
+00:00:23,635 --> 00:00:25,000
+from that perspective.

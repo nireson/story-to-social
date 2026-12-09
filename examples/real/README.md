@@ -11,7 +11,7 @@ these edits.
 | `im1/` | IM-1 landing news conference, 340-640 s (5 min) | live briefing, ALL CAPS broadcast captions | NASA release from the same day |
 
 Each folder holds `config.yaml` (credit, caption fixes, speakers), `story.md` (a text snapshot of the story)
-and `replay.json` (the model replies recorded from a live qwen3.5:9b run).
+`replay.json` (the replies recorded from a live `claude-sonnet-5-5` run on 2026-12-09, with per-call token counts) and `replay.qwen3.5-9b.json` (the earlier local run, 2026-12-08).
 
 ## Fetch the inputs (about 175 MB, checked by SHA-256)
 
@@ -27,9 +27,9 @@ uv run s2s run --video inputs/real/iceland/iceland.mp4 --transcript inputs/real/
 uv run s2s run --video inputs/real/im1/im1.mp4 --transcript inputs/real/im1/im1.srt --story examples/real/im1/story.md --config examples/real/im1/config.yaml --replay examples/real/im1/replay.json --job jobs/im1
 ```
 
-## Run live on a local model
+## Run live
 
-Swap `--replay examples/real/<name>/replay.json` for `--llm ollama --model qwen3.5:9b`. A small local model
+Claude: swap `--replay examples/real/<name>/replay.json` for `--llm anthropic` (default model `claude-sonnet-5-5`; credentials from `ANTHROPIC_API_KEY` or an `ant auth login` session). Local and free: `--llm ollama --model qwen3.5:9b`. For the qwen replies use `--replay examples/real/<name>/replay.qwen3.5-9b.json`. A small local model
 doesn't give the same plan twice, so a live run can pick different bites, and hold different cuts, than the
 recorded one. To keep a live run as a new replay: `uv run s2s save-replay jobs/x59 my_replay.json`.
 

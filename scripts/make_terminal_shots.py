@@ -25,20 +25,25 @@ REPO = Path(__file__).resolve().parent.parent
 DOCS = REPO / "docs"
 IM1 = (
     "uv run s2s run --video inputs/real/im1/im1.mp4 --transcript inputs/real/im1/im1.srt "
-    "--story examples/real/im1/story.md --config {config} --replay examples/real/im1/replay.json --job {job}"
+    "--story examples/real/im1/story.md --config {config} --replay {replay} --job {job}"
 )
 SHOTS = [
     # (png name, title, command, job folder to clear first)
     (
         "cli-run.png",
         "s2s run: IM-1 news conference",
-        IM1.format(config="examples/real/im1/config.yaml", job="jobs/im1"),
+        IM1.format(config="examples/real/im1/config.yaml", replay="examples/real/im1/replay.json", job="jobs/im1"),
         "jobs/im1",
     ),
     (
         "cli-crosscheck.png",
-        "s2s run --no-render: captions before the cross-check",
-        IM1.format(config="examples/real/im1/config.before-crosscheck.yaml", job="jobs/im1-raw") + " --no-render -q",
+        "s2s run --no-render: captions before the cross-check (qwen3.5:9b replies)",
+        IM1.format(
+            config="examples/real/im1/config.before-crosscheck.yaml",
+            replay="examples/real/im1/replay.qwen3.5-9b.json",  # the 5,000 mph card came from the qwen run
+            job="jobs/im1-raw",
+        )
+        + " --no-render -q",
         "jobs/im1-raw",
     ),
 ]

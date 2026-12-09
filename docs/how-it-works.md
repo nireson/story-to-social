@@ -61,9 +61,12 @@ plans never validate, the run stops with exit code 2 instead of quietly shipping
 (`--allow-fallback` accepts the fallback). On a slow machine, `--set analysis.llm_adjudicate=false` skips the
 model's novelty pass.
 
-The Claude path (`--llm anthropic`, default model `claude-sonnet-5-5`, reads `ANTHROPIC_API_KEY`) is built
-and unit-tested against a mocked client, but I have not run it on a real job: every timed run used
-qwen3.5:9b through Ollama.
+The Claude path (`--llm anthropic`, default model `claude-sonnet-5-5`) builds the SDK client with no key, so
+the SDK's own credential chain decides: `ANTHROPIC_API_KEY`, or an `ant auth login` session. If it finds
+neither, you get "set ANTHROPIC_API_KEY or run 'ant auth login'" (with `--llm` named the run stops; without it
+the job plans with rules only). `llm.api_key_env` can name a different env var. Each call's token usage is
+written to `llm_log/` and kept in saved replays. It ran on the three real NASA jobs on 2026-12-09
+([results](results.md)); the unit tests mock the client.
 
 ## The offline synthetic demo
 

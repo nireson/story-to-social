@@ -1,0 +1,109 @@
+{
+  "schema": "s2s-cut/1",
+  "id": "a2-30",
+  "angle": "a2",
+  "title": "Game day: no worries, and a teenage dream",
+  "why": "The story quotes the pilot on the weight of the moment. This cut adds what it does not have: the people behind the flight, the years it took, why the speaker wasn't worried on game day, and his teenage dream of being a test pilot. All of these are new or partly covered.",
+  "target_s": 30,
+  "mode": "soundbite",
+  "format": "presenter",
+  "estimate_s": 28.5,
+  "beats": [
+    {
+      "type": "sot",
+      "role": "hook",
+      "units": [
+        "u005"
+      ],
+      "w0": 79,
+      "w1": 97,
+      "text": "I've worked with so many people for so long, to make this happen, to actually see it take flight.",
+      "speaker": null,
+      "dur": 5.57,
+      "src_start": 28.762
+    },
+    {
+      "type": "sot",
+      "role": "context",
+      "units": [
+        "u001"
+      ],
+      "w0": 0,
+      "w1": 16,
+      "text": "Years and years that it took to get to this point, and we finally crossed that milestone.",
+      "speaker": null,
+      "dur": 5.6,
+      "src_start": 2.102
+    },
+    {
+      "type": "sot",
+      "role": "evidence",
+      "units": [
+        "u003"
+      ],
+      "w0": 43,
+      "w1": 62,
+      "text": "So, when it came to game day, I wasn't worried about anything because I knew the team had my back.",
+      "speaker": null,
+      "dur": 7.13,
+      "src_start": 13.98
+    },
+    {
+      "type": "sot",
+      "role": "payoff",
+      "units": [
+        "u011",
+        "u012"
+      ],
+      "w0": 147,
+      "w1": 184,
+      "text": "I never would have guessed when I was 16 years old and I wanted to be a test pilot, that I'd ever have the opportunity to do a first flight, let alone a first flight on an X-plane.",
+      "speaker": null,
+      "dur": 10.2,
+      "src_start": 57.524
+    }
+  ],
+  "overlays": [
+    {
+      "type": "subject",
+      "beat": 0,
+      "text": "X-59 first flight",
+      "sources": [
+        "s001"
+      ]
+    }
+  ],
+  "social": {
+    "caption": "On game day he wasn't worried, because the team had his back. The X-59 speaker on a first flight he never expected to get.",
+    "hashtags": [
+      "#NASA",
+      "#X59",
+      "#TestPilot",
+      "#FirstFlight"
+    ],
+    "title_options": [
+      "Game day for NASA's X-59",
+      "From a 16-year-old's dream to an X-plane",
+      "Inside the X-59 first flight"
+    ],
+    "cover_text": ""
+  },
+  "editorial": {
+    "status": "warn",
+    "issues": [
+      {
+        "severity": "warn",
+        "kind": "meaning",
+        "beat": 2,
+        "problem": "this bite opens on 'So,', which leans on a line the cut leaves out (\"All the work and the build up, getting the airplane to this point and then, to see that take to the sky for the first time.\")",
+        "fix": "add the line before it, start the bite after the opener, or move it next to what it answers",
+        "by": "rules"
+      }
+    ],
+    "approved": false,
+    "approved_by": null,
+    "approved_at": null,
+    "approved_fp": null,
+    "approval_note": null
+  }
+}

@@ -1,29 +1,31 @@
 # Social copy
 
-Titles and post copy below were written by a language model (ollama qwen3.5:9b; replies recorded from a live run and replayed). Check them against the cut before posting.
+Titles and post copy below were written by a language model (anthropic claude-sonnet-5-5; replies recorded from a live run and replayed). Check them against the cut before posting.
 
 Credit to carry with every post: Video and captions: NASA (news conference, Feb. 23, 2024). Cut by story-to-social; NASA does not endorse this edit.
 
-## a1-30: The Tipped Lander Explained
+## a1-30: The lander tipped over
+
+The team thought Odysseus was upright. It had tipped. Intuitive Machines' CEO explains what happened at touchdown.
+
+#Odysseus #IntuitiveMachines #MoonLanding #NASA #CLPS
+
+Title options:
+- Odysseus lander tipped on the Moon
+- The landing detail the story left out
+- Why the team thought it was upright
+
+## a2-30: 600,000 miles to land
 
 > HELD FOR EDITORIAL REVIEW: do not post until approved.
 
-NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.
+Odysseus flew two and a half times the distance to the Moon's surface. Its 3D-printed engine did the work.
 
-#MoonLanding #Odysseus
-
-Title options:
-- It Tipped Over
-
-## a2-30: The Speed Drop
-
-> HELD FOR EDITORIAL REVIEW: do not post until approved.
-
-They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.
-
-#SpaceX #NASA
+#Odysseus #IntuitiveMachines #MoonLanding #3DPrinting #NASA
 
 Title options:
-- Walking Speed
+- Odysseus flew 600,000 miles to land
+- The 3D-printed engine behind the landing
+- Two and a half times the distance
 
 Source story: NASA Tech Contributes to Soft Moon Landing, Agency Science Underway

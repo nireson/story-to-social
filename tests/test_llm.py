@@ -14,6 +14,7 @@ from story_to_social.llm import (
     extract_json,
     make_provider,
 )
+from story_to_social.util import S2SError
 
 
 def test_extract_json_variants() -> None:
@@ -80,13 +81,68 @@ def test_anthropic_refusal_is_an_llm_error() -> None:
         p.complete("plan", "s", [{"role": "user", "content": "u"}])
 
 
-def test_make_provider_without_key_falls_back_to_rules(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+def test_make_provider_without_credentials_falls_back_to_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    import anthropic
+
+    def no_creds(self: object, **kw: object) -> None:
+        raise anthropic.AnthropicError("no credentials")
+
+    monkeypatch.setattr(anthropic.Anthropic, "__init__", no_creds)
     assert make_provider(load_config()) is None
+    with pytest.raises(S2SError, match="ant auth login"):
+        make_provider(load_config(sets=["llm.require=true"]))
     assert make_provider(load_config(sets=["llm.provider=none"])) is None
     prov = make_provider(load_config(sets=["llm.provider=ollama", "llm.ollama_model=qwen3:8b"]))
     assert isinstance(prov, OllamaProvider) and prov.model == "qwen3:8b"
+
+
+def test_client_is_built_without_api_key_so_the_sdk_chain_decides(monkeypatch: pytest.MonkeyPatch) -> None:
+    import anthropic
+
+    seen: dict[str, object] = {}
+
+    def fake_init(self: object, **kw: object) -> None:
+        seen.update(kw)
+
+    monkeypatch.setattr(anthropic.Anthropic, "__init__", fake_init)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-not-real")
+    prov = make_provider(load_config())
+    assert isinstance(prov, AnthropicProvider)
+    assert "api_key" not in seen  # ANTHROPIC_API_KEY is still honoured, by the SDK itself
+
+
+def test_custom_key_env_var_is_passed_explicitly(monkeypatch: pytest.MonkeyPatch) -> None:
+    import anthropic
+
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(anthropic.Anthropic, "__init__", lambda self, **kw: seen.update(kw))
+    monkeypatch.setenv("MY_CLAUDE_KEY", "sk-test-not-real")
+    make_provider(load_config(sets=["llm.api_key_env=MY_CLAUDE_KEY"]))
+    assert seen["api_key"] == "sk-test-not-real"
+    monkeypatch.delenv("MY_CLAUDE_KEY")
+    with pytest.raises(S2SError, match="MY_CLAUDE_KEY"):
+        make_provider(load_config(sets=["llm.api_key_env=MY_CLAUDE_KEY", "llm.require=true"]))
+
+
+def test_call_time_missing_credentials_gives_the_friendly_message() -> None:
+    class Boom:
+        def create(self, **kw: object) -> None:
+            raise TypeError('"Could not resolve authentication method. Expected one of api_key"')
+
+    p, _ = _provider(SimpleNamespace(stop_reason="end_turn", content=[]))
+    p.client = SimpleNamespace(beta=SimpleNamespace(messages=Boom()))  # type: ignore[assignment]
+    with pytest.raises(LLMError, match="ant auth login"):
+        p.complete("plan", "s", [{"role": "user", "content": "u"}])
+
+
+def test_usage_is_recorded() -> None:
+    usage = SimpleNamespace(input_tokens=10, output_tokens=5, cache_read_input_tokens=None)
+    p, _ = _provider(
+        SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text="x")], usage=usage)
+    )
+    p.complete("plan", "s", [{"role": "user", "content": "u"}])
+    assert p.last_usage["input_tokens"] == 10 and p.last_usage["output_tokens"] == 5
+    assert p.last_usage["cache_read_input_tokens"] == 0
 
 
 def test_default_model_is_sonnet() -> None:

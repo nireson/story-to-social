@@ -1,79 +1,71 @@
 1
-00:00:00,047 --> 00:00:01,714
-We were traveling
-
-2
-00:00:01,714 --> 00:00:03,599
-25,000 miles per hour,
-
-3
-00:00:03,599 --> 00:00:05,260
-and we came down,
-
-4
-00:00:05,260 --> 00:00:07,278
-That is walking speed,
-
-5
-00:00:07,278 --> 00:00:09,266
-so that is kind of,
-
-6
-00:00:09,266 --> 00:00:11,403
-just an interesting
-
-7
-00:00:11,403 --> 00:00:12,304
-metric for you.
-
-8
-00:00:12,304 --> 00:00:13,666
+00:00:00,060 --> 00:00:01,422
 We traveled two and a half
 
-9
-00:00:13,666 --> 00:00:14,936
+2
+00:00:01,422 --> 00:00:02,692
 times the distance
 
-10
-00:00:14,936 --> 00:00:16,467
+3
+00:00:02,692 --> 00:00:04,293
 to the lunar surface.
 
+4
+00:00:04,293 --> 00:00:05,479
+That's about 600,000 miles
+
+5
+00:00:05,479 --> 00:00:06,980
+due to the trajectory
+
+6
+00:00:06,980 --> 00:00:08,789
+and the number of orbits
+
+7
+00:00:08,789 --> 00:00:11,293
+that we have gone through.
+
+8
+00:00:11,293 --> 00:00:14,256
+Our first-of-a-kind liquid
+
+9
+00:00:14,256 --> 00:00:16,098
+oxygen, liquid methane
+
+10
+00:00:16,098 --> 00:00:19,172
+additively manufactured 3d
+
 11
-00:00:16,467 --> 00:00:16,866
-We think,
+00:00:19,172 --> 00:00:21,290
+printed engine burned six
 
 12
-00:00:16,866 --> 00:00:18,153
-we came down with like
+00:00:21,290 --> 00:00:23,350
+times for a cumulative burn
 
 13
-00:00:18,153 --> 00:00:19,599
-I said, about six miles
+00:00:23,350 --> 00:00:25,710
+time of over 20 minutes,
 
 14
-00:00:19,599 --> 00:00:20,637
-per hour this way.
+00:00:25,710 --> 00:00:27,407
+it is just incredible
 
 15
-00:00:20,637 --> 00:00:21,359
-About two miles per
+00:00:27,407 --> 00:00:28,360
+performing machine
 
 16
-00:00:21,359 --> 00:00:23,247
-hour this way.
+00:00:28,360 --> 00:00:29,490
+and we are proud to take
 
 17
-00:00:23,247 --> 00:00:24,453
-And caught a foot
+00:00:29,490 --> 00:00:33,428
+that technology to TRL
 
 18
-00:00:24,453 --> 00:00:26,610
-in the surface and
-
-19
-00:00:26,610 --> 00:00:27,992
-the lander has tipped
-
-20
-00:00:27,992 --> 00:00:28,800
-like this.
+00:00:33,428 --> 00:00:35,367
+level 9.

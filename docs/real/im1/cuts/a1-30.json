@@ -2,60 +2,61 @@
   "schema": "s2s-cut/1",
   "id": "a1-30",
   "angle": "a1",
-  "title": "The Tipped Lander Explained",
-  "why": "Reveals the lander tipped over after landing due to residual fuel, complicating the 'healthy' narrative in the story.",
+  "title": "The lander tipped over",
+  "why": "The story says only that the lander is healthy and collecting solar power. Altemus says the team thought it was upright, but it came in at about 6 mph forward and 2 mph sideways, caught a foot and tipped. He explains the tanks were reading gravity on the Moon.",
   "target_s": 30,
   "mode": "soundbite",
   "format": "presenter",
-  "estimate_s": 34.1,
+  "estimate_s": 26.8,
   "beats": [
     {
       "type": "sot",
       "role": "hook",
       "units": [
+        "u042"
+      ],
+      "w0": 620,
+      "w1": 634,
+      "text": "Yesterday, we thought from just to clear up confusion, we thought we were up right.",
+      "speaker": "S0",
+      "dur": 6.46,
+      "src_start": 250.489
+    },
+    {
+      "type": "sot",
+      "role": "evidence",
+      "units": [
+        "u023",
+        "u024",
         "u025"
       ],
-      "w0": 313,
+      "w0": 290,
       "w1": 326,
-      "text": "And caught a foot in the surface and the lander has tipped like this.",
+      "text": "We think, we came down with like I said, about six miles per hour this way. About two miles per hour this way. And caught a foot in the surface and the lander has tipped like this.",
       "speaker": "S0",
-      "dur": 5.61,
-      "src_start": 128.1
+      "dur": 12.34,
+      "src_start": 120.693
     },
     {
       "type": "sot",
-      "role": "context",
+      "role": "turn",
       "units": [
-        "u045",
-        "u046"
+        "u043",
+        "u044"
       ],
-      "w0": 655,
-      "w1": 711,
-      "text": "The fill levels there was still residuals in the tank we saw those measurements that was stale telemetry so when we worked through the night to get other telemetry down. We noticed in the Z direction, this direction, it is where we are seeing the tank, residual tank quantities so that is what tells us with certain,",
+      "w0": 635,
+      "w1": 654,
+      "text": "The reason was that the tanks were reading, this is the direction. The tanks were reading gravity on the Moon.",
       "speaker": "S0",
-      "dur": 19.58,
-      "src_start": 265.208
-    },
-    {
-      "type": "sot",
-      "role": "payoff",
-      "units": [
-        "u027",
-        "u028"
-      ],
-      "w0": 334,
-      "w1": 358,
-      "text": "The orientation of the lander on the Moon. We are getting sun, moving this way, around the lander, so that solar arrays are being powered.",
-      "speaker": "S0",
-      "dur": 8.92,
-      "src_start": 135.908
+      "dur": 8.01,
+      "src_start": 256.918
     }
   ],
   "overlays": [
     {
       "type": "subject",
       "beat": 0,
-      "text": "Odysseus tipped over",
+      "text": "Odysseus lander tipped over",
       "sources": [
         "u025"
       ]
@@ -64,89 +65,28 @@
       "type": "lower_third",
       "beat": 0,
       "speaker": "S0",
-      "sources": [],
-      "auto": true
+      "sources": []
     }
   ],
   "social": {
-    "caption": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.",
+    "caption": "The team thought Odysseus was upright. It had tipped. Intuitive Machines' CEO explains what happened at touchdown.",
     "hashtags": [
+      "#Odysseus",
+      "#IntuitiveMachines",
       "#MoonLanding",
-      "#Odysseus"
+      "#NASA",
+      "#CLPS"
     ],
     "title_options": [
-      "It Tipped Over"
+      "Odysseus lander tipped on the Moon",
+      "The landing detail the story left out",
+      "Why the team thought it was upright"
     ],
     "cover_text": ""
   },
-  "plan_notes": [
-    "cut a1-30 beat 0: kept the opening 'And'; the audio runs straight into 'caught' with no gap to cut on",
-    "cut a1-30 beat 0: the hook opens on 'and'; start the bite after it (start_at)",
-    "cut a1-30: the hook opens on \"And\", which depends on the sentence before it (\"About two miles per hour this way.\") that the cut leaves out; open on a line that stands on its own",
-    "cut a1-30 overlay 1: stat value must contain a number (use stat only when a number carries the story) (graphic dropped)"
-  ],
   "editorial": {
-    "status": "blocked",
-    "issues": [
-      {
-        "severity": "block",
-        "kind": "meaning",
-        "beat": 0,
-        "problem": "the hook opens on \"And\", which depends on the sentence before it (\"About two miles per hour this way.\") that the cut leaves out",
-        "fix": "open on a line that stands on its own, or play the line it depends on first",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "meaning",
-        "beat": 0,
-        "problem": "the hook leans on something the speaker shows rather than says ('like this'): \"And caught a foot in the surface and the lander has tipped like this.\"",
-        "fix": "check the picture carries it (a hand or a model in frame), or open on a line that stands on its own",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "meaning",
-        "beat": 1,
-        "problem": "soundbite ends mid-sentence (speaker continues: \"fairly certain terms the orientation of the vehicle,\")",
-        "fix": "check the bite still says what the speaker meant",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "captions",
-        "beat": 2,
-        "problem": "words the second transcript doesn't have: that",
-        "fix": "listen to the tape; add a captions.fixes entry if the caption is wrong",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "meaning",
-        "beat": 2,
-        "problem": "soundbite from 2:15.9 plays after later material (4:25.2); confirm the juxtaposition doesn't imply a link the speaker didn't make",
-        "fix": "",
-        "by": "rules"
-      },
-      {
-        "severity": "warn",
-        "kind": "fairness",
-        "beat": 1,
-        "problem": "The soundbite presents a fragmented observation about tank telemetry as definitive proof of orientation ('that is what tells us'), whereas the speaker's context clarifies this was used to 'clear up confusion' and achieve 'fairly certain' terms after analysis. The trim drops qualifying language that softens the claim into an absolute fact.",
-        "fix": "Retain the qualifier 'so that is what tells us we are fairly certain' or include the preceding context about clearing confusion to accurately reflect the speaker's level of certainty.",
-        "quote": "We noticed in the Z direction, this direction, it is where we are seeing the tank, residual tank quantities so that is what tells us with certain,",
-        "by": "model"
-      },
-      {
-        "severity": "warn",
-        "kind": "fact",
-        "beat": null,
-        "problem": "the post caption \"NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.\" may say more than the speaker did in this cut: states 'NASA says' and names 'CEO Steve Altemus' which are not mentioned or attributed by the speaker",
-        "fix": "match the card to the speaker's words",
-        "by": "model",
-        "card": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks."
-      }
-    ],
+    "status": "ok",
+    "issues": [],
     "approved": false,
     "approved_by": null,
     "approved_at": null,

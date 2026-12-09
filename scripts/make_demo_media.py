@@ -1,13 +1,11 @@
 """Draw the README media and the per-source artefact sets from the real NASA jobs. Run by scripts/make_demo.sh,
-which builds the jobs first (jobs/replay-{x59,iceland,im1}/ and jobs/edited-im1/).
+which builds the jobs first (jobs/replay-{x59,iceland,im1}/, replayed from the recorded Claude runs).
 
 Writes:
-  docs/demo.gif            IM-1 cut a2-30 after the editor's fix: name tag, subject tag, stat card, the
-                           speaker's numbers, then the end card with NASA's credit
-  docs/frames.png          five labelled frames from real cuts
-  docs/source-vs-cut.png   the same instant in NASA's 16:9 video and in the 9:16 cut
+  docs/demo.gif            IM-1 cut a1-30 (ready): name tag, subject tag, then the end card with NASA's credit
+  docs/frames.jpg          five labelled frames from real cuts
+  docs/source-vs-cut.jpg   the same instant in NASA's 16:9 video and in the 9:16 cut
   docs/review.png          the IM-1 review page, top through the first cut
-  docs/review-phone.png    the same page at phone width
   docs/held.png            the held IM-1 cut on its own: why it is held, the findings, the approve command
   docs/real/<source>/      review page screenshot, plan and cut JSON, edit plans, cut captions, the novelty
                            report, post copy and 4 derived frames, per source
@@ -39,8 +37,8 @@ INK = (40, 40, 46)
 MUTED = (96, 96, 104)
 CREDIT = (
     "Derived frames: cuts of NASA video (public domain), made by story-to-social. NASA does not endorse these "
-    "edits. Titles and card text were written by a language model (qwen3.5:9b), except one stat card corrected "
-    "by hand (docs/real/README.md)."
+    "edits. Titles, tags and card text were written by Claude (claude-sonnet-5-5, run on 2026-12-09); nothing was "
+    "edited by hand."
 )
 SOURCES = {
     "x59": "X-59 team reflects on first flight (NASA Armstrong)",
@@ -142,12 +140,12 @@ def save_jpg(img: Image.Image, path: Path, q: int = 82) -> None:
 
 
 def demo_gif() -> None:
-    """IM-1 a2-30 (edited): the whole hook sentence (name tag, subject tag, stat card), then the end card.
-    Real footage is noisy, so the GIF is denoised, 8 fps and 300 px wide to stay under 3 MB."""
-    job, cut = "edited-im1", "a2-30"
+    """IM-1 a1-30: the hook (name tag, subject tag), then the end card.
+    Real footage is noisy, so the GIF is denoised, 5 fps and 200 px wide to stay under 400 KB."""
+    job, cut = "replay-im1", "a1-30"
     p = plan(job, cut)
     hook = next(c for c in p["clips"] if c["kind"] == "sot" and c["beat"] == 0)
-    cut_at = hook["record_out"]  # the end of the speaker's sentence: "...about 2 miles per hour."
+    cut_at = hook["record_out"]  # the end of the hook bite
     end = next(g for g in p["graphics"] if g["type"] == "end_card")
     start = 0.4  # the first frame already has a caption and the name tag
     fade = 0.3
@@ -161,9 +159,9 @@ def demo_gif() -> None:
         str(JOBS / job / "render" / f"{cut}_9x16.mp4"),
         "-filter_complex",
         f"[0:v]trim={start}:{cut_at:.3f},setpts=PTS-STARTPTS[a];[0:v]trim=start={end['t0']:.3f},setpts=PTS-STARTPTS[b];"
-        f"[a][b]xfade=transition=fade:duration={fade}:offset={cut_at - start - fade:.3f},hqdn3d=6:6:14:14,fps=8,"
-        "scale=300:-2:flags=lanczos,split[x][y];[x]palettegen=max_colors=64:stats_mode=diff[p];"
-        "[y][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
+        f"[a][b]xfade=transition=fade:duration={fade}:offset={cut_at - start - fade:.3f},hqdn3d=8:8:18:18,fps=5,"
+        "scale=200:-2:flags=lanczos,split[x][y];[x]palettegen=max_colors=32:stats_mode=diff[p];"
+        "[y][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle",
         str(out),
     )
     dur = cut_at - start + p["duration"] - end["t0"] - fade
@@ -174,22 +172,22 @@ def demo_gif() -> None:
 
 
 def readme_frames() -> None:
-    e = "edited-im1"
+    i = "replay-im1"
     shots = [
-        (cut_frame(e, "a2-30", mid(e, "a2-30", "lower_third")), "Name tag (IM-1)"),
-        (cut_frame(e, "a2-30", mid(e, "a2-30", "stat")), "Stat card from the speaker's numbers"),
+        (cut_frame(i, "a1-30", mid(i, "a1-30", "lower_third")), "Name tag (IM-1)"),
+        (cut_frame(i, "a1-30", mid(i, "a1-30", "subject")), "Subject tag written by Claude"),
         (cut_frame("replay-x59", "a1-30", mid("replay-x59", "a1-30", "subject")), "Subject tag over b-roll (X-59)"),
-        (cut_frame(e, "a2-30", mid(e, "a2-30", "end_card") + 0.6), "End card with NASA credit"),
-        (cut_frame("replay-im1", "a1-30", mid("replay-im1", "a1-30", "subject")), "Held for editorial review"),
+        (cut_frame(i, "a1-30", mid(i, "a1-30", "end_card") + 0.6), "End card with NASA credit"),
+        (cut_frame(i, "a2-30", mid(i, "a2-30", "stat")), "Held for editorial review (stat card)"),
     ]
-    save_png(strip(shots, CREDIT), DOCS / "frames.png")
-    print("docs/frames.png")
+    save_jpg(strip(shots, CREDIT), DOCS / "frames.jpg", q=78)
+    print("docs/frames.jpg")
 
 
 def source_vs_cut() -> None:
-    job, cut = "edited-im1", "a2-30"
+    job, cut = "replay-im1", "a1-30"
     p = plan(job, cut)
-    t = mid(job, cut, "stat")
+    t = mid(job, cut, "subject")
     clip = next(c for c in p["clips"] if c["kind"] == "sot" and c["record_in"] <= t < c["record_out"])
     src_t = clip["source_in"] + (t - clip["record_in"])
     src = grab(REPO / "inputs/real/im1/im1.mp4", src_t, 1138, 640)
@@ -200,11 +198,11 @@ def source_vs_cut() -> None:
             (dst, "Cut: 9:16, same instant"),
         ],
         "Left: a frame from NASA's video. Right: the derived frame from the cut at the same instant: a 9:16 crop, "
-        "the stat card (numbers from the speaker's sentence, card wording by qwen3.5:9b), the word-by-word caption "
+        "the subject tag (wording by Claude), the word-by-word caption "
         "and the 'Video: NASA' tag. NASA does not endorse this edit.",
     )
-    save_png(img, DOCS / "source-vs-cut.png")
-    print("docs/source-vs-cut.png")
+    save_jpg(img, DOCS / "source-vs-cut.jpg", q=78)
+    print("docs/source-vs-cut.jpg")
 
 
 # ---------------------------------------------------------------- review page screenshots
@@ -298,26 +296,23 @@ def review_shots() -> None:
     )
     # phone: 390 px wide (2x), the top of the page down to the first cut's held line
     hs = headless_shell()
-    js = 'document.querySelector(".cut .heldwhy").getBoundingClientRect().bottom+20'
+    js = 'document.querySelector("#cut-a2-30 .heldwhy").getBoundingClientRect().bottom+20'
     if hs:
         h = measure(hs, page, 390, js, shell=True)
         shoot(hs, page, 390, h, TMP / "phone.png", scale=2, shell=True)
-        save_png(Image.open(TMP / "phone.png").convert("RGB"), DOCS / "review-phone.png")
-        print("docs/review-phone.png")
+        save_png(Image.open(TMP / "phone.png").convert("RGB"), TMP / "review-phone.png")
     else:
-        print(
-            "chrome-headless-shell not found: skipped docs/review-phone.png (set HEADLESS_SHELL=...)", file=sys.stderr
-        )
+        print("chrome-headless-shell not found: skipped the phone view (set HEADLESS_SHELL=...)", file=sys.stderr)
     # the held cut on its own
     held_js = (
-        'var c=document.getElementById("cut-a1-30");document.querySelectorAll(".wrap>*").forEach(function(e){if(e!==c)'
+        'var c=document.getElementById("cut-a2-30");document.querySelectorAll(".wrap>*").forEach(function(e){if(e!==c)'
         'e.style.display="none"});c.querySelectorAll(".tbl,.gfx,.social,details").forEach(function(e){e.style.display="none"});'
         'document.body.style.padding="24px 0";document.body.style.margin="0";c.style.marginTop="0"'
     )
     held = page_copy(job, held_js)
-    h = measure(ch, held, 1280, 'document.getElementById("cut-a1-30").getBoundingClientRect().bottom+24')
+    h = measure(ch, held, 1280, 'document.getElementById("cut-a2-30").getBoundingClientRect().bottom+24')
     shoot(ch, held, 1280, h, TMP / "held.png")
-    sh("ffmpeg", "-v", "error", "-y", "-i", str(TMP / "held.png"), "-compression_level", "9", str(DOCS / "held.png"))
+    Image.open(TMP / "held.png").convert("RGB").quantize(64).save(DOCS / "held.png", optimize=True)
     for f in (page, held):
         f.unlink()
     print("docs/review.png, docs/held.png")
@@ -329,27 +324,22 @@ def review_shots() -> None:
 PER_SOURCE = {
     # (job, cut, time or graphic kind, label)
     "x59": [
-        ("replay-x59", "a1-30", "subject", "Hook with subject tag"),
-        ("replay-x59", "a1-30", 12.0, "B-roll under the pilot's line"),
-        ("replay-x59", "a1-30", 17.5, '"I knew the team had my back" (not in the story)'),
+        ("replay-x59", "a1-30", "subject", "a1: hook with subject tag"),
+        ("replay-x59", "a1-30", 12.0, "a1: b-roll under the interview line"),
+        ("replay-x59", "a2-30", 12.0, "a2: another angle, same footage"),
         ("replay-x59", "a1-30", "end_card", "End card with NASA credit"),
     ],
     "iceland": [
-        ("replay-iceland", "a1-30", "subject", "a1: subject tag (model-written)"),
-        (
-            "replay-iceland",
-            "a1-30",
-            13.45,
-            "a1: NASA's burned-in name tag kept whole (whole frame over a blurred fill)",
-        ),
-        ("replay-iceland", "a2-30", 9.0, 'a2: held (bite drops "the bottom of that ten meters")'),
+        ("replay-iceland", "a1-30", 0.45, "a1: NASA's burned-in name tag kept whole (whole frame over a blurred fill)"),
+        ("replay-iceland", "a1-30", "subject", "a1: subject tag"),
+        ("replay-iceland", "a2-30", 15.0, "a2: ready with notes"),
         ("replay-iceland", "a1-30", "end_card", "End card with NASA credit"),
     ],
     "im1": [
-        ("replay-im1", "a1-30", 2.0, 'a1 held: hook opens on "And"'),
-        ("replay-im1", "a1-30", 30.0, "a1: the lander model on its side"),
-        ("edited-im1", "a2-30", "stat", "a2 after the editor's fix: stat card"),
-        ("edited-im1", "a2-30", "end_card", "End card with NASA credit"),
+        ("replay-im1", "a1-30", "lower_third", "a1: name tag, ready"),
+        ("replay-im1", "a1-30", "subject", "a1: subject tag"),
+        ("replay-im1", "a2-30", "stat", 'a2 held: the card says "distance traveled"'),
+        ("replay-im1", "a1-30", "end_card", "End card with NASA credit"),
     ],
 }
 
@@ -381,11 +371,6 @@ def per_source() -> None:
             for f in sorted((job / sub).glob(pat)):
                 (out / sub).mkdir(exist_ok=True)
                 shutil.copy(f, out / sub / f.name)
-        if src == "im1":
-            ed = out / "edited"
-            for sub, name in (("cuts", "a2-30.json"), ("editplans", "a2-30_9x16.json"), ("render", "a2-30_9x16.srt")):
-                (ed / sub).mkdir(parents=True, exist_ok=True)
-                shutil.copy(JOBS / "edited-im1" / sub / name, ed / sub / name)
         # nothing from this machine's paths goes into the repo
         for f in out.rglob("*"):
             if f.suffix in (".json", ".md", ".srt") and str(REPO) in f.read_text():
@@ -397,7 +382,7 @@ def per_source() -> None:
 
 def review_views() -> None:
     """docs/review-views.webp: the IM-1 review page at desktop and phone width, side by side, small."""
-    desk, phone = Image.open(DOCS / "review.png").convert("RGB"), Image.open(DOCS / "review-phone.png").convert("RGB")
+    desk, phone = Image.open(DOCS / "review.png").convert("RGB"), Image.open(TMP / "review-phone.png").convert("RGB")
     dw = 860
     desk = desk.crop((0, 0, desk.width, min(desk.height, 1240))).resize(
         (dw, round(min(desk.height, 1240) * dw / desk.width))
@@ -418,6 +403,9 @@ def review_views() -> None:
 
 if __name__ == "__main__":
     try:
+        if os.environ.get("ONLY_GIF"):
+            demo_gif()
+            sys.exit(0)
         demo_gif()
         readme_frames()
         source_vs_cut()

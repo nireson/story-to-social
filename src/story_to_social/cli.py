@@ -25,7 +25,8 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--llm",
         choices=["anthropic", "ollama", "none"],
-        help="text model backend (default: anthropic if ANTHROPIC_API_KEY is set). Naming one makes it required: "
+        help="text model backend (default: anthropic if ANTHROPIC_API_KEY is set; 'ant auth login' also works "
+        "when you name it). Naming one makes it required: "
         "if it fails the run stops instead of quietly using rules",
     )
     p.add_argument("--model", help="model id/tag for the chosen backend, e.g. qwen3.5:9b for ollama")
@@ -154,10 +155,16 @@ def cmd_doctor(a: argparse.Namespace) -> int:
         print(f"{'ok' if found else 'MISSING':<8}{b}")
     prov = cfg["llm"]["provider"]
     if prov == "anthropic":
-        has = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+        from .llm import AnthropicProvider, LLMError
+
+        try:
+            AnthropicProvider(cfg["llm"]["model"], api_key_env=str(cfg["llm"].get("api_key_env") or ""))
+            has = True
+        except LLMError:
+            has = False
         print(
             f"{'ok' if has else 'note':<8}anthropic: {cfg['llm']['model']}"
-            + ("" if has else " (ANTHROPIC_API_KEY not set: rules-only planning)")
+            + ("" if has else " (no credentials: set ANTHROPIC_API_KEY or run 'ant auth login'; rules-only planning)")
         )
     elif prov != "ollama":
         print(f"{'info':<8}llm: none (rules-only planning)")
@@ -210,6 +217,14 @@ def cmd_save_replay(a: argparse.Namespace) -> int:
     if meta_p.exists():
         meta = json.loads(meta_p.read_text(encoding="utf-8"))
         data["_recorded"] = {k: meta.get(k) for k in ("planner_model", "ingested", "run_seconds")}
+    # token counts per call, if the run recorded them (Claude runs do), so the cost of a recorded run stays checkable
+    usage = []
+    for f in sorted((Path(a.job).expanduser() / "llm_log").glob("*.json")):
+        u = json.loads(f.read_text(encoding="utf-8")).get("usage")
+        if u:
+            usage.append({"task": f.stem.split("_", 1)[-1], **u})
+    if usage:
+        data.setdefault("_recorded", {})["usage"] = usage
     Path(a.out).expanduser().write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     n = sum(len(v) for k, v in data.items() if not k.startswith("_"))
     print(f"{a.out}: {n} recorded replies")

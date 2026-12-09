@@ -20,7 +20,7 @@ It is deliberately small. Before importing it:
 - Set the `S2S_NOTIFY_TO` environment variable for n8n (the address that gets the email).
 - Attach your own Google Drive and Gmail credentials to the Drive and Gmail nodes. The file ships with none.
 - n8n must run on a host where `s2s` and `ffmpeg` are installed (the Execute Command node calls them). For
-  model planning, either set `ANTHROPIC_API_KEY` in that environment or add `--llm ollama --model qwen3.5:9b`
+  model planning, either set `ANTHROPIC_API_KEY` (or sign in with `ant auth login`) in that environment or add `--llm ollama --model qwen3.5:9b`
   to the command and run Ollama on the same host. The workflow file is a template: the tests and CI
   don't exercise it.
 - The file names `video.mp4`, `transcript.srt` and `story.txt` in the Execute Command node are placeholders;

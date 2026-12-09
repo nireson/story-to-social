@@ -9,10 +9,12 @@ exists for each video. Newsroom coverage works the same way, but these runs didn
 
 **Who wrote what.** Soundbites and captions are the speakers' own words, from NASA's caption files (with the
 caption fixes in `examples/real/*/config.yaml`; the IM-1 fixes were checked against a second machine
-transcript, `examples/real/im1/second.srt`). Titles, subject tags, stat cards, post copy and the
-model-review findings were written by qwen3.5:9b, running locally through Ollama on 2026-12-08. These files come
-from replaying those recorded replies (`examples/real/*/replay.json`) with the current code. Frames are derived
-from the rendered cuts.
+transcript, `examples/real/im1/second.srt`). Titles, subject tags, stat cards, post copy and the model-review
+findings were written by Claude (`claude-sonnet-5-5`, `--llm anthropic`, live runs on 2026-12-09, 15 calls,
+59,774 input and 31,848 output tokens, $0.438). These files come from replaying those recorded replies
+(`examples/real/*/replay.json`, token counts per call in its `_recorded.usage`) with the current code. Nothing is
+edited by hand. The earlier qwen3.5:9b replies (2026-12-08) are kept as `replay.qwen3.5-9b.json`. Frames are
+derived from the rendered cuts.
 
 ## Files in each folder
 
@@ -26,33 +28,49 @@ from the rendered cuts.
 | `render/*.srt` | The burned-in captions of each cut |
 | `social_copy.md` | Model-written post copy, with the credit line to post with it |
 
-`im1/edited/` holds the one cut changed by hand (see below): its hook was extended and its stat card and post copy
-were put back with a corrected number. Everything else here is the tool's output from the recorded replies.
+Everything here is the tool's output from the recorded Claude replies; no cut was changed by hand. (The earlier
+qwen run had one hand-edited cut, `im1/edited/`; it belonged to that run's plan and was removed.)
 
 ## Story vs. cut
 
 | Source | The story leads with | The cut opens on | Not in the story? |
 | --- | --- | --- | --- |
-| IM-1 news conference | "The lander is healthy, collecting solar power, and transmitting data back..." | a1: "And caught a foot in the surface and the lander has tipped like this." (Steve Altemus, CEO, Intuitive Machines) | Labelled NEW (u025). No form of "tip" appears in the story text. The cut is held: it opens on "And" |
-| IM-1, same job | (same) | a2, after the editor's fix: "We were traveling 25,000 miles per hour, and we came down, and touched down at about 6 miles per hour..." | Labelled PART (u006). The story says "soft landing" but gives neither speed |
-| X-59 first flight | "...took to the skies for the first time Oct. 28, marking a historic moment..." | "To go prove a concept that at one point people doubted could be done." | Labelled NEW (u009). "doubted" is not in the story. The third bite, "I knew the team had my back" (u003), is also NEW |
-| Artemis II in Iceland | Scene-setting, then quotes from Cindy Evans, Trevor Graff, Angela Garcia and Kelsey Young | a2: "We'll make observations from orbit, and we have a whole new set of science questions..." | Labelled NEW (u003). a1 is weaker: its opener (u009) is labelled PART, and two of its five bites are COV |
+| IM-1 news conference | "The lander is healthy, collecting solar power, and transmitting data back..." | a1: "Yesterday, we thought from just to clear up confusion, we thought we were up right." (Steve Altemus, CEO, Intuitive Machines) | Labelled NEW (u042). The story never says the lander tipped; the next bite does ("...caught a foot in the surface and the lander has tipped like this.") |
+| IM-1, same job | (same) | a2: "We traveled two and a half times the distance to the lunar surface." | NEW. The story gives a seven-day trip, not the 600,000 miles. Held (below) |
+| X-59 first flight | "...took to the skies for the first time Oct. 28, marking a historic moment..." | a1: "To go prove a concept that at one point people doubted could be done." | Labelled NEW. "doubted" is not in the story |
+| Artemis II in Iceland | Scene-setting, then quotes from Cindy Evans, Trevor Graff, Angela Garcia and Kelsey Young | a2: "The moon is an amazing place. and there are three big pillars of why we are going back to..." | Its opener is NEW. a1 opens on "We'll make observations from orbit..." with NASA's burned-in name tag (Kelsey Young) kept whole |
 
-**A line the story already used, skipped.** The Iceland feature quotes Angela Garcia: "There's really
-transformational science that we can learn by getting boots back on the Moon...". She says it on camera too. The
-novelty pass labels it QUOT (u023 in `iceland/novelty.md`), and neither cut plays it. The lines around it that the
-story left out, "three big pillars of why we are going back to the moon" (u021) and "inspiration, national posture
-and science" (u022), are labelled NEW and PART, and cut a2 uses both.
+**A line the story already used.** The Iceland feature quotes Angela Garcia: "There's really transformational
+science that we can learn by getting boots back on the Moon...". The novelty pass labels it QUOT (u023 in
+`iceland/novelty.md`). The qwen run's cuts skipped it; Claude's a2 plays it as its last bite and the tool notes
+it ("the published story already quotes this line"), but does not hold the cut.
 
 ## Held cuts, with the speaker's words
 
 | Cut | Why it is held (rule check) | What the speaker said |
 | --- | --- | --- |
-| IM-1 a1 "The Tipped Lander Explained" | The hook opens on "And", which depends on the sentence before it, and the cut leaves that sentence out | "About two miles per hour this way. And caught a foot in the surface and the lander has tipped like this." |
-| IM-1 a2 "The Speed Drop" (as the model planned it) | The hook stops at "and we came down,", and the next bite opens on "That", which now points back at the wrong words | "...and we came down, and touched down at about 6 miles per hour with down range in traverse of about 2 miles per hour. That is walking speed..." |
-| Iceland a2 "The Science Mission" | A bite starts mid-sentence and drops "the bottom of that ten meters," which limits the claim | "And you come down just to the bottom of that ten meters, can everybody start to see maybe softball sized like..." |
+| IM-1 a2 "600,000 miles to land" | The stat card "~600,000 mi / distance traveled" says "distance" and "traveled", which the speaker did not say about that number | "That's about 600,000 miles due to the trajectory and the number of orbits that we have gone through" |
 
-## What went wrong, and what was done
+Left held. It may be stricter than it needs to be: the speaker's previous bite does say the lander traveled two
+and a half times the distance to the surface. An editor would reword the card and approve.
+
+## Notes on Claude's run (2026-12-09)
+
+- **Each plan took one repair round.** The code sent back reasons ("no gap in the audio before 'caught', so the bite
+  starts at 'And' instead", "start_at would drop 'about'", "lower third names 'S0'") and Claude's second plan
+  validated. No call fell back to another model.
+- **IM-1 a1's hook is a garbled caption line:** "Yesterday, we thought from just to clear up confusion, we thought we
+  were up right." It is NASA's caption as written, rated ready with no flag. Not fixed.
+- **X-59 a1's post copy says "quiet supersonic flight"**, which no bite in the cut says (the speaker says "a
+  concept"). The model review did not flag it. Post copy is noted, not rewritten.
+- **Iceland a1 runs 37.3 s** against a 30 s target (the allowed range is 22 to 38 s).
+- **Subject tags were plain** ("X-59 first flight", "Artemis II Iceland training"); none named a person nobody
+  had identified, and none drew on the unclear caption line the qwen run used.
+
+## What went wrong on the qwen3.5:9b runs (2026-12-08 and 09), and what was done
+
+These are from the earlier local-model runs; the fixes are in the code and the configs, which the Claude runs use too.
+In the Claude run, none of the IM-1 caption problems reached a card.
 
 - **IM-1 captions had the wrong speed (found 2026-12-09, after the first version of this repo).** NASA's live
   caption says "WE WERE TRAVELING 5,000MILES PER HOUR". Three whisper models (large-v3-turbo, medium, small) all
@@ -68,7 +86,7 @@ and science" (u022), are labelled NEW and PART, and cut a2 uses both.
   transcripts disagree and NASA's "arrays" is probably the right one (not changed).
 - **What I wrote by hand after that.** The model had written a stat card and post copy with "5,000 mph". With the
   corrected captions the tool dropped the card (its number was no longer in the cited line) and flagged the post
-  copy. In `im1/edited/` I put the card back as "25,000 mph / to about 6 mph" and changed the post copy's
+  copy. In `im1/edited/` (since removed with that run's plan) I put the card back as "25,000 mph / to about 6 mph" and changed the post copy's
   "5,000" to "25,000". Those two edits are mine, not the model's. The unedited job in `im1/` has no stat card
   on a2 and still carries the model's "5,000 mph" post copy (`im1/social_copy.md`), flagged by the tool.
 - **IM-1 a2 said the speed was walking speed.** The model cut the hook after "and we came down," and followed it

@@ -1,103 +1,75 @@
 1
-00:00:00,060 --> 00:00:01,266
-And caught a foot
+00:00:00,046 --> 00:00:01,822
+Yesterday, we thought
 
 2
-00:00:01,266 --> 00:00:03,423
-in the surface and
+00:00:01,822 --> 00:00:03,192
+from just to clear
 
 3
-00:00:03,423 --> 00:00:04,805
-the lander has tipped
+00:00:03,192 --> 00:00:03,892
+up confusion,
 
 4
-00:00:04,805 --> 00:00:05,660
-like this.
+00:00:03,892 --> 00:00:06,467
+we thought we were up right.
 
 5
-00:00:05,660 --> 00:00:06,407
-The fill levels
+00:00:06,467 --> 00:00:06,866
+We think,
 
 6
-00:00:06,407 --> 00:00:07,442
-there was still
+00:00:06,866 --> 00:00:08,153
+we came down with like
 
 7
-00:00:07,442 --> 00:00:09,047
-residuals in the tank
+00:00:08,153 --> 00:00:09,599
+I said, about six miles
 
 8
-00:00:09,047 --> 00:00:10,833
-we saw those measurements
+00:00:09,599 --> 00:00:10,637
+per hour this way.
 
 9
-00:00:10,833 --> 00:00:12,607
-that was stale telemetry
+00:00:10,637 --> 00:00:11,359
+About two miles per
 
 10
-00:00:12,607 --> 00:00:13,977
-so when we worked
+00:00:11,359 --> 00:00:13,247
+hour this way.
 
 11
-00:00:13,977 --> 00:00:14,527
-through the night
+00:00:13,247 --> 00:00:14,453
+And caught a foot
 
 12
-00:00:14,527 --> 00:00:16,267
-to get other telemetry down.
+00:00:14,453 --> 00:00:16,610
+in the surface and
 
 13
-00:00:16,267 --> 00:00:16,937
-We noticed
+00:00:16,610 --> 00:00:17,992
+the lander has tipped
 
 14
-00:00:16,937 --> 00:00:18,345
-in the Z direction,
+00:00:17,992 --> 00:00:18,860
+like this.
 
 15
-00:00:18,345 --> 00:00:19,817
-this direction, it is where
+00:00:18,860 --> 00:00:20,057
+The reason was that
 
 16
-00:00:19,817 --> 00:00:21,179
-we are seeing the tank,
+00:00:20,057 --> 00:00:22,307
+the tanks were reading,
 
 17
-00:00:21,179 --> 00:00:22,322
-residual tank quantities
+00:00:22,307 --> 00:00:24,255
+this is the direction.
 
 18
-00:00:22,322 --> 00:00:24,172
-so that is what tells us
+00:00:24,255 --> 00:00:25,457
+The tanks were reading
 
 19
-00:00:24,172 --> 00:00:25,260
-with certain,
-
-20
-00:00:25,260 --> 00:00:26,397
-The orientation of the
-
-21
-00:00:26,397 --> 00:00:27,753
-lander on the Moon.
-
-22
-00:00:27,753 --> 00:00:28,807
-We are getting sun,
-
-23
-00:00:28,807 --> 00:00:29,917
-moving this way,
-
-24
-00:00:29,917 --> 00:00:31,377
-around the lander,
-
-25
-00:00:31,377 --> 00:00:32,707
-so that solar arrays
-
-26
-00:00:32,707 --> 00:00:34,100
-are being powered.
+00:00:25,457 --> 00:00:26,800
+gravity on the Moon.

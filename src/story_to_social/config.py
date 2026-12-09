@@ -13,9 +13,12 @@ from .util import S2SError, log
 
 DEFAULTS: dict[str, Any] = {
     "llm": {
-        # anthropic = Claude API (ANTHROPIC_API_KEY); ollama = a local model; none = rules only
+        # anthropic = Claude API (ANTHROPIC_API_KEY or 'ant auth login'); ollama = a local model; none = rules only
         "provider": "anthropic",
         "model": "claude-sonnet-5-5",
+        # Leave empty: the SDK finds credentials itself (ANTHROPIC_API_KEY, or 'ant auth login'). Set only to
+        # read the key from a differently named env var.
+        "api_key_env": "",
         "ollama_model": "qwen3.5:9b",  # the local model this was tested with; any Ollama chat model works
         "ollama_url": "http://127.0.0.1:11434",
         "num_ctx": 32768,  # Ollama context ceiling; each call asks only for what its prompt needs

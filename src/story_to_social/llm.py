@@ -1,7 +1,8 @@
 """Pluggable text model with strict JSON, validation and repair rounds.
 
 Providers
-  anthropic  Claude via the official SDK (default model claude-sonnet-5-5). Reads ANTHROPIC_API_KEY.
+  anthropic  Claude via the official SDK (default model claude-sonnet-5-5). Credentials come from the SDK's own chain
+(ANTHROPIC_API_KEY, or a signed-in 'ant auth login' profile).
   ollama     a local model through Ollama's /api/chat (JSON-constrained output, thinking off).
   replay     canned responses from a JSON file {task: response | [responses...]} for tests and prompt tuning.
   none       no model: callers fall back to rules (labelled "heuristic" in the review page).
@@ -85,19 +86,34 @@ class Provider(Protocol):
     def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str: ...
 
 
+CREDENTIAL_HINT = "Claude credentials not found or rejected: set ANTHROPIC_API_KEY or run 'ant auth login'"
+
+
 class AnthropicProvider:
     """Claude Messages API through the official SDK. Server-side refusal fallback is on, so a policy
     decline is retried on a fallback model inside the same call instead of stopping the job."""
 
     name = "anthropic"
 
-    def __init__(self, model: str, max_tokens: int = 16000, timeout_s: float = 600):
+    def __init__(self, model: str, max_tokens: int = 16000, timeout_s: float = 600, api_key_env: str = ""):
         import anthropic
 
         self.model = model
         self.max_tokens = max_tokens
-        self.client = anthropic.Anthropic(timeout=timeout_s)
+        # No api_key unless the user named a different env var (llm.api_key_env): the SDK's own credential
+        # chain (ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, an 'ant auth login' profile) then decides.
+        kw: dict[str, Any] = {"timeout": timeout_s}
+        if api_key_env and api_key_env != "ANTHROPIC_API_KEY":
+            key = os.environ.get(api_key_env)
+            if not key:
+                raise LLMError(f"llm.api_key_env names {api_key_env}, which is not set")
+            kw["api_key"] = key
+        try:
+            self.client = anthropic.Anthropic(**kw)
+        except (anthropic.AnthropicError, TypeError) as e:  # the SDK raises when no credential can be found
+            raise LLMError(CREDENTIAL_HINT) from e
         self._errors = anthropic
+        self.last_usage: dict[str, Any] = {}
 
     def complete(self, task: str, system: str, messages: list[dict[str, str]]) -> str:
         a = self._errors
@@ -110,14 +126,26 @@ class AnthropicProvider:
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",  # type: ignore[arg-type]
             )
-        except a.AuthenticationError as e:
-            raise LLMError("Claude rejected the credentials: set ANTHROPIC_API_KEY (see .env.example)") from e
+        except (a.AuthenticationError, a.PermissionDeniedError, a.CredentialsError) as e:
+            raise LLMError(CREDENTIAL_HINT) from e
+        except TypeError as e:  # the SDK's "Could not resolve authentication method" when nothing is configured
+            if "authentication" in str(e):
+                raise LLMError(CREDENTIAL_HINT) from e
+            raise
         except a.RateLimitError as e:
             raise LLMError(f"Claude rate limit for {task}; try again shortly") from e
         except a.APIStatusError as e:
             raise LLMError(f"Claude API error {e.status_code} for {task}: {e.message}") from e
         except a.APIConnectionError as e:
             raise LLMError(f"could not reach the Claude API for {task}: {e}") from e
+        u = getattr(resp, "usage", None)
+        self.last_usage = {
+            "model": getattr(resp, "model", self.model),
+            "input_tokens": getattr(u, "input_tokens", 0) or 0,
+            "output_tokens": getattr(u, "output_tokens", 0) or 0,
+            "cache_read_input_tokens": getattr(u, "cache_read_input_tokens", 0) or 0,
+            "cache_creation_input_tokens": getattr(u, "cache_creation_input_tokens", 0) or 0,
+        }
         if resp.stop_reason == "refusal":
             raise LLMError(f"Claude declined the {task} request")
         if resp.stop_reason == "max_tokens":
@@ -235,15 +263,17 @@ def make_provider(cfg: dict[str, Any], replay: str | None = None) -> Provider | 
     if prov in ("none", "heuristic", "rules", ""):
         return None
     if prov == "anthropic":
-        if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+        try:
+            return AnthropicProvider(
+                s["model"], int(s["max_tokens"]), float(s["timeout_s"]), str(s.get("api_key_env") or "")
+            )
+        except LLMError as e:
             if s.get("require"):
                 raise S2SError(
-                    "--llm anthropic needs ANTHROPIC_API_KEY (see .env.example); use --llm ollama for a local model "
-                    "or --llm none for rules only"
-                )
-            log("  ANTHROPIC_API_KEY is not set: no model calls this run, rules only (set it, or use --llm ollama)")
+                    f"--llm anthropic: {e}; or use --llm ollama for a local model, --llm none for rules only"
+                ) from e
+            log(f"  {e}: no model calls this run, rules only (or use --llm ollama)")
             return None
-        return AnthropicProvider(s["model"], int(s["max_tokens"]), float(s["timeout_s"]))
     if prov == "ollama":
         return OllamaProvider(
             s["ollama_model"],
@@ -299,6 +329,7 @@ class LLM:
                     "system": system,
                     "messages": messages,
                     "reply": text,
+                    "usage": dict(getattr(self.provider, "last_usage", None) or {}),
                 },
             )
         if not text.strip():

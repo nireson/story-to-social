@@ -1,0 +1,525 @@
+{
+ "_about": "Model replies recorded from a live run of job real-x59 (llm_log/). Replaying them with the same inputs and config gives the same plan and review without a model.",
+ "adjudicate": [
+  {
+   "units": [
+    {
+     "id": "u001",
+     "in_story": "yes",
+     "story_ref": "s001",
+     "what_is_new": ""
+    },
+    {
+     "id": "u002",
+     "in_story": "yes",
+     "story_ref": "s001",
+     "what_is_new": ""
+    },
+    {
+     "id": "u004",
+     "in_story": "yes",
+     "story_ref": "s001,s006,s032",
+     "what_is_new": ""
+    },
+    {
+     "id": "u007",
+     "in_story": "yes",
+     "story_ref": "s001",
+     "what_is_new": ""
+    },
+    {
+     "id": "u008",
+     "in_story": "yes",
+     "story_ref": "s006",
+     "what_is_new": ""
+    },
+    {
+     "id": "u009",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "specific mention of public doubt/concept proving not detailed in story"
+    },
+    {
+     "id": "u012",
+     "in_story": "yes",
+     "story_ref": "s010",
+     "what_is_new": ""
+    }
+   ]
+  }
+ ],
+ "plan": [
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "Doubt turned to reality",
+     "why": "Uses the speaker's new admission that 'people doubted' this concept could be done (u009), contrasting with the story's focus on NASA leading the way. Adds the personal journey of a 16-year-old dreamer (u011) who never guessed he'd fly an X-plane (u012).",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u009"
+         ],
+         "start_at": "To go prove a concept"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u011",
+          "u012"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u005",
+          "u006"
+         ],
+         "start_at": "I've worked with so many people"
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u003"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "X-59 First Flight Doubt to Reality",
+         "sources": [
+          "u009"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 1,
+         "speaker": "S0"
+        }
+       ],
+       "social": {
+        "caption": "They doubted it. We proved them wrong. #X59 #NASA #FirstFlight",
+        "hashtags": [
+         "#X59",
+         "#NASA",
+         "#FirstFlight"
+        ],
+        "title_options": [
+         "They Doubt It?",
+         "16-Year-Old Dream Comes True",
+         "Proving a Doubted Concept"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "The weight of the moment",
+     "why": "Focuses on the speaker's NEW reflection on the pressure and sudden realization that the mission took over once checks started, ignoring the celebratory story framing. Uses the specific sequence of climbing with steady hands (u010) leading to the realization it was done (u015).",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u015"
+         ],
+         "start_at": "it's almost like you don't even realize"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u013",
+          "u014"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "tension",
+         "units": [
+          "u010"
+         ],
+         "start_at": "Larson advanced his throttle"
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u007"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "X-59 Pilot's Final Flight Thought",
+         "sources": [
+          "u015"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 1,
+         "speaker": "S0"
+        }
+       ],
+       "social": {
+        "caption": "The moment you realize the weight of it... then the mission takes over. #X59 #PilotLife",
+        "hashtags": [
+         "#X59",
+         "#PilotLife",
+         "#WeightOfTheMoment"
+        ],
+        "title_options": [
+         "Did You Feel It?",
+         "The Checklist Starts",
+         "Mission Takes Over"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "Doubt turned to reality",
+     "why": "Uses the speaker's new admission that 'people doubted' this concept could be done (u009), contrasting with the story's focus on NASA leading the way. Adds the personal journey of a 16-year-old dreamer (u011) who never guessed he'd fly an X-plane (u012).",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u009"
+         ],
+         "start_at": "To go prove a concept that at one point people doubted could be done"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u011",
+          "u012"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u005"
+         ],
+         "start_at": "I've worked with so many people"
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u003"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "X-59 Proves Concept Possible",
+         "sources": [
+          "u009"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 2,
+         "speaker": "S0"
+        }
+       ],
+       "social": {
+        "caption": "They doubted it. We proved them wrong. #X59 #NASA #FirstFlight",
+        "hashtags": [
+         "#X59",
+         "#NASA",
+         "#FirstFlight"
+        ],
+        "title_options": [
+         "They Doubt It?",
+         "16-Year-Old Dream Comes True",
+         "Proving a Doubted Concept"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "The weight of the moment",
+     "why": "Focuses on the pilot's NEW reflection on the pressure and sudden realization that the mission took over once checks started, ignoring the celebratory story framing. Uses the specific sequence of climbing with steady hands (u010) leading to the realization it was done (u015).",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u015"
+         ],
+         "start_at": "it's almost like you don't even realize until it's all over - it's done"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u013",
+          "u014"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "tension",
+         "units": [
+          "u010"
+         ],
+         "start_at": "Then, with a deep breath"
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u005"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Pilot on First Flight Mindset",
+         "sources": [
+          "u015"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 2,
+         "speaker": "S0"
+        }
+       ],
+       "social": {
+        "caption": "The moment you realize the weight of it... then the mission takes over. #X59 #PilotLife",
+        "hashtags": [
+         "#X59",
+         "#PilotLife",
+         "#WeightOfTheMoment"
+        ],
+        "title_options": [
+         "Did You Feel It?",
+         "The Checklist Starts",
+         "Mission Takes Over"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "angles": [
+    {
+     "id": "a1",
+     "title": "Proving a Doubted Concept",
+     "why": "Focuses on the NEW detail that the team had to prove a concept people doubted (u009), contrasting with the story's claim of an easy triumph. Adds the pilot's perspective on the team trusting him despite doubts.",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u009"
+         ],
+         "start_at": "To go prove a concept that at one point people doubted could be done"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u011",
+          "u012"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u003"
+         ],
+         "start_at": "I wasn't worried about anything because I knew the team had my back"
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u007"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "X-59 Proves Doubted Concept",
+         "sources": [
+          "u009"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 2,
+         "speaker": "S0"
+        }
+       ],
+       "social": {
+        "caption": "They doubted it. We proved them wrong. #X59 #NASA #FirstFlight",
+        "hashtags": [
+         "#X59",
+         "#NASA",
+         "#FirstFlight"
+        ],
+        "title_options": [
+         "They Doubt It?",
+         "16-Year-Old Dream Comes True",
+         "Proving a Doubted Concept"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "Mission Takes Over",
+     "why": "Uses the NEW reflection on the weight of the moment and how the mission took over (u015). Contrasts with the story's focus on celebration by highlighting the intense pressure and checklist reality.",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u015"
+         ],
+         "start_at": "But then the mission takes over"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u013",
+          "u014"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "tension",
+         "units": [
+          "u010"
+         ],
+         "start_at": "Then, with a deep breath, steady hands"
+        },
+        {
+         "type": "sot",
+         "role": "payoff",
+         "units": [
+          "u005"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Pilot on First Flight Mindset",
+         "sources": [
+          "u015"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 2,
+         "speaker": "S0"
+        }
+       ],
+       "social": {
+        "caption": "The moment you realize the weight of it... then the mission takes over. #X59 #PilotLife",
+        "hashtags": [
+         "#X59",
+         "#PilotLife",
+         "#WeightOfTheMoment"
+        ],
+        "title_options": [
+         "Did You Feel It?",
+         "The Checklist Starts",
+         "Mission Takes Over"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "review": [
+  {
+   "cuts": [
+    {
+     "id": "a1-30",
+     "issues": [],
+     "beat": 0
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "cards": [
+    {
+     "id": "c1",
+     "says_more": true,
+     "what": "We proved them wrong"
+    }
+   ]
+  }
+ ],
+ "_recorded": {
+  "planner_model": "ollama qwen3.5:9b",
+  "ingested": "2026-12-08T17:43:41",
+  "run_seconds": 512.7
+ }
+}

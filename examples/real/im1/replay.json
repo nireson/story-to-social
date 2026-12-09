@@ -1,5 +1,5 @@
 {
- "_about": "Model replies recorded from a live run of job real-im1 (llm_log/). Replaying them with the same inputs and config gives the same plan and review without a model.",
+ "_about": "Replies recorded from a live run of claude-sonnet-5-5 on 2026-12-09 (--llm anthropic). Replaying them with the same inputs and config gives the same plan and review without a model or a key.",
  "adjudicate": [
   {
    "units": [
@@ -7,125 +7,139 @@
      "id": "u003",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "General statement about landing difficulty; story focuses on technical success and instruments."
+     "what_is_new": "General remark about how difficult lunar landing is; not in story."
     },
     {
      "id": "u005",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "Opinion calling the event phenomenal; story reports facts."
+     "what_is_new": "Speaker's remark that the landing was phenomenal; no substance in story."
     },
     {
      "id": "u006",
-     "in_story": "partly",
-     "story_ref": "s018",
-     "what_is_new": "Specific speed numbers (5,000 mph -> 6 mph traverse) missing from story's general 'sensor issue' note."
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Speed figures: 25,000 mph in, touchdown at about 6 mph with ~2 mph downrange/lateral velocity."
     },
     {
      "id": "u008",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "Claim of traveling 2.5x distance; story does not quantify this."
+     "what_is_new": "Claim that the lander traveled two and a half times the distance to the lunar surface."
     },
     {
      "id": "u010",
-     "in_story": "partly",
-     "story_ref": "s017",
-     "what_is_new": "Specific engine details (liquid oxygen/methane, 6 burns, 20 mins) absent from story's generic 'precision landing technology' reference."
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Engine details: first-of-a-kind liquid oxygen/methane 3D-printed engine, six burns, over 20 minutes cumulative burn."
     },
     {
      "id": "u016",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "General philosophy on imperfection; story mentions specific sensor issues but not this lesson broadly."
+     "what_is_new": "Opinion that no mission goes perfectly so adaptability is needed."
     },
     {
      "id": "u019",
-     "in_story": "yes",
-     "story_ref": "s004"
+     "in_story": "partly",
+     "story_ref": "s018",
+     "what_is_new": "Story covers the last-minute sensor issue and soft landing; the excerpt adds the team persevering until the final moments."
     },
     {
      "id": "u022",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "Anecdotal description of leaning on a rock; story mentions sensor issues but no specific prop incident."
+     "what_is_new": "Demonstration with a prop; the rock the lander leans on is not in story."
     },
     {
      "id": "u023",
-     "in_story": "partly",
-     "story_ref": "s018",
-     "what_is_new": "Reiteration of 6 mph landing speed; story lacks this specific figure."
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Touchdown speed of about 6 mph horizontally; not in story."
     },
     {
      "id": "u025",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "Detailed description of catching a foot and tipping; story implies uneven landing via sensor issues but lacks detail."
+     "what_is_new": "Lander caught a foot on the surface and tipped over; story says nothing about tipping."
     },
     {
      "id": "u027",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "Statement about orientation status; story states lander is healthy/collecting power."
+     "what_is_new": "Describes the lander's orientation on the Moon; not in story."
     },
     {
      "id": "u028",
-     "in_story": "yes",
-     "story_ref": "s006"
+     "in_story": "partly",
+     "story_ref": "s006",
+     "what_is_new": "Story says the lander is collecting solar power; excerpt adds that the sun moves around the lander and the arrays are powered despite its orientation."
     },
     {
      "id": "u030",
-     "in_story": "yes",
-     "story_ref": "s008"
+     "in_story": "partly",
+     "story_ref": "s008",
+     "what_is_new": "Story says NASA instruments completed transit checkouts and collected data en route; excerpt adds that data are being downloaded."
     },
     {
      "id": "u031",
      "in_story": "partly",
-     "story_ref": "s009",
-     "what_is_new": "Specific mention of LN1 payload and its active operational status; story mentions NDL guidance system."
+     "story_ref": "s023",
+     "what_is_new": "Story describes the Lunar Node 1 payload; excerpt adds that it came from Marshall and that three payloads were actively used operationally."
     },
     {
      "id": "u032",
-     "in_story": "yes",
-     "story_ref": "s017"
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Payload helped determine precise location/orbit determination via Doppler measurement."
     },
     {
      "id": "u033",
-     "in_story": "partly",
-     "story_ref": "s017",
-     "what_is_new": "Detail about Deep Space Network augmentation; story mentions Lidar system but not DSN role."
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Usefulness in the Deep Space Network, augmented by the commercial network."
     },
     {
      "id": "u034",
-     "in_story": "yes",
-     "story_ref": "s009"
+     "in_story": "partly",
+     "story_ref": "s017",
+     "what_is_new": "Story says the NASA Doppler Lidar aided landing; excerpt adds it came from Langley, was integrated into the navigation application and used for power descent initiation."
     },
     {
      "id": "u035",
      "in_story": "partly",
-     "story_ref": "s027",
-     "what_is_new": "Mention of Glenn Center instrument; story names Radio Frequency Mass Gauge from Glenn."
+     "story_ref": "s026",
+     "what_is_new": "Story mentions the radio frequency mass gauge; excerpt adds it is new technology from Glenn Research Center and very useful."
     },
     {
      "id": "u037",
-     "in_story": "yes",
-     "story_ref": "s027"
+     "in_story": "partly",
+     "story_ref": "s027",
+     "what_is_new": "Story says the gauge measures propellant and helps predict fuel use; excerpt adds it helped the team budget propellant to reach the surface."
     },
     {
      "id": "u041",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "Vague reference to belief in data; no specific claim."
+     "what_is_new": "Trust in the data; no substance in story."
     },
     {
      "id": "u043",
-     "in_story": "yes",
-     "story_ref": "s027"
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Explanation for the tank-reading anomaly; not in story."
     },
     {
      "id": "u044",
-     "in_story": "yes",
-     "story_ref": "s019"
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "The tanks were reading gravity on the Moon; not in story."
+    },
+    {
+     "id": "u049",
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Thank-you remark; no substance."
     }
    ]
   }
@@ -135,8 +149,8 @@
    "angles": [
     {
      "id": "a1",
-     "title": "The Tipped Lander Explained",
-     "why": "Reveals the lander tipped over after landing due to residual fuel, complicating the 'healthy' narrative in the story (uses NEW unit u025 describing the tip, u045/u046 explaining residuals).",
+     "title": "The lander tipped over",
+     "why": "The story says only that the lander is healthy and collecting solar power (s006). Altemus says it caught a foot on the surface and tipped (u025), and that the team first thought it was upright because the tanks were reading gravity (u042-u044). He also says solar arrays are still being powered (u028).",
      "cuts": [
       {
        "target_s": 30,
@@ -148,52 +162,61 @@
          "units": [
           "u025"
          ],
-         "start_at": "caught a foot in the surface and the lander has tipped like this."
+         "start_at": "caught a foot in the surface"
         },
         {
          "type": "sot",
-         "role": "context",
+         "role": "evidence",
          "units": [
-          "u045",
-          "u046"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u027",
           "u028"
          ]
+        },
+        {
+         "type": "sot",
+         "role": "turn",
+         "units": [
+          "u042",
+          "u043",
+          "u044"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "button",
+         "units": [
+          "u047"
+         ],
+         "start_at": "hopefully, we will get a picture"
         }
        ],
        "overlays": [
         {
          "type": "subject",
          "beat": 0,
-         "text": "Odysseus tipped over",
+         "text": "Odysseus lander has tipped",
          "sources": [
           "u025"
          ]
         },
         {
-         "type": "stat",
-         "beat": 1,
-         "value": "Z direction",
-         "label": "residual fuel seen",
-         "sources": [
-          "u046"
-         ]
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "S0"
         }
        ],
        "social": {
-        "caption": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.",
+        "caption": "The lander didn't just land. It tipped. Intuitive Machines' CEO explains what happened at touchdown.",
         "hashtags": [
+         "#Odysseus",
+         "#IntuitiveMachines",
          "#MoonLanding",
-         "#Odysseus"
+         "#NASA",
+         "#CLPS"
         ],
         "title_options": [
-         "It Tipped Over"
+         "Odysseus lander tipped on the Moon",
+         "The landing detail the story left out",
+         "Why the team thought it was upright"
         ]
        }
       }
@@ -201,8 +224,8 @@
     },
     {
      "id": "a2",
-     "title": "The Speed Drop",
-     "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using NEW numbers u006 and u007.",
+     "title": "600,000 miles to land",
+     "why": "The story gives a seven-day trip (s004). Altemus adds that the lander flew about 600,000 miles, two and a half times the distance to the surface (u008, u009). He also says the new 3D-printed methane engine burned six times for over 20 minutes and reached TRL 9 (u010, u011).",
      "cuts": [
       {
        "target_s": 30,
@@ -212,52 +235,63 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u006"
+          "u008"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u009"
          ]
         },
         {
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u007"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u023",
-          "u024"
-         ]
+          "u010",
+          "u011"
+         ],
+         "start_at": "our first-of-a-kind liquid oxygen"
         }
        ],
        "overlays": [
         {
          "type": "subject",
          "beat": 0,
-         "text": "Landing Speeds",
+         "text": "Odysseus' 600,000-mile trip",
          "sources": [
-          "u006"
+          "u009"
          ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "S0"
         },
         {
          "type": "stat",
          "beat": 1,
-         "value": "5,000 to 6 mph",
-         "label": "deceleration",
+         "value": "600,000 miles",
+         "label": "distance traveled",
          "sources": [
-          "u006"
+          "u009"
          ]
         }
        ],
        "social": {
-        "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+        "caption": "Odysseus flew two and a half times the distance to the Moon's surface. Its 3D-printed engine did the work.",
         "hashtags": [
-         "#SpaceX",
+         "#Odysseus",
+         "#IntuitiveMachines",
+         "#MoonLanding",
+         "#3DPrinting",
          "#NASA"
         ],
         "title_options": [
-         "Walking Speed"
+         "Odysseus flew 600,000 miles to land",
+         "The 3D-printed engine behind the landing",
+         "Two and a half times the distance"
         ]
        }
       }
@@ -269,8 +303,8 @@
    "angles": [
     {
      "id": "a1",
-     "title": "The Tipped Lander Explained",
-     "why": "Reveals the lander tipped over after landing due to residual fuel, complicating the 'healthy' narrative in the story (uses NEW unit u025 describing the tip, u045/u046 explaining residuals).",
+     "title": "The lander tipped over",
+     "why": "The story says only that the lander is healthy and collecting solar power (s006). Altemus says the team thought it was upright (u042), but it came in at about 6 mph forward and 2 mph sideways, caught a foot and tipped (u023, u024, u025). He explains the tanks were reading gravity on the Moon (u043, u044).",
      "cuts": [
       {
        "target_s": 30,
@@ -280,24 +314,24 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u025"
-         ],
-         "start_at": "caught a foot"
-        },
-        {
-         "type": "sot",
-         "role": "context",
-         "units": [
-          "u045",
-          "u046"
+          "u042"
          ]
         },
         {
          "type": "sot",
-         "role": "payoff",
+         "role": "evidence",
          "units": [
-          "u027",
-          "u028"
+          "u023",
+          "u024",
+          "u025"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "turn",
+         "units": [
+          "u043",
+          "u044"
          ]
         }
        ],
@@ -305,29 +339,30 @@
         {
          "type": "subject",
          "beat": 0,
-         "text": "Odysseus tipped over",
+         "text": "Odysseus lander tipped over",
          "sources": [
           "u025"
          ]
         },
         {
-         "type": "stat",
-         "beat": 1,
-         "value": "Z direction",
-         "label": "residual fuel seen",
-         "sources": [
-          "u046"
-         ]
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "S0"
         }
        ],
        "social": {
-        "caption": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.",
+        "caption": "The team thought Odysseus was upright. It had tipped. Intuitive Machines' CEO explains what happened at touchdown.",
         "hashtags": [
+         "#Odysseus",
+         "#IntuitiveMachines",
          "#MoonLanding",
-         "#Odysseus"
+         "#NASA",
+         "#CLPS"
         ],
         "title_options": [
-         "It Tipped Over"
+         "Odysseus lander tipped on the Moon",
+         "The landing detail the story left out",
+         "Why the team thought it was upright"
         ]
        }
       }
@@ -335,8 +370,8 @@
     },
     {
      "id": "a2",
-     "title": "The Speed Drop",
-     "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using NEW numbers u006 and u007.",
+     "title": "600,000 miles to land",
+     "why": "The story gives a seven-day trip (s004). Altemus adds that the lander flew about 600,000 miles, two and a half times the distance to the surface (u008, u009). He also says the new 3D-printed methane engine burned six times for over 20 minutes and reached TRL 9 (u010, u011).",
      "cuts": [
       {
        "target_s": 30,
@@ -346,190 +381,63 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u006"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "evidence",
-         "units": [
-          "u007",
           "u008"
          ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u023",
-          "u024",
-          "u025"
-         ]
-        }
-       ],
-       "overlays": [
-        {
-         "type": "subject",
-         "beat": 0,
-         "text": "Landing Speeds",
-         "sources": [
-          "u006"
-         ]
-        },
-        {
-         "type": "stat",
-         "beat": 1,
-         "value": "5,000",
-         "label": "mph to 6 mph",
-         "sources": [
-          "u006"
-         ]
-        }
-       ],
-       "social": {
-        "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
-        "hashtags": [
-         "#SpaceX",
-         "#NASA"
-        ],
-        "title_options": [
-         "Walking Speed"
-        ]
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "angles": [
-    {
-     "id": "a1",
-     "title": "The Tipped Lander Explained",
-     "why": "Reveals the lander tipped over after landing due to residual fuel, complicating the 'healthy' narrative in the story (uses NEW unit u025 describing the tip, u045/u046 explaining residuals).",
-     "cuts": [
-      {
-       "target_s": 30,
-       "mode": "soundbite",
-       "beats": [
-        {
-         "type": "sot",
-         "role": "hook",
-         "units": [
-          "u025"
-         ],
-         "start_at": "And caught a foot"
         },
         {
          "type": "sot",
          "role": "context",
          "units": [
-          "u045",
-          "u046"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u027",
-          "u028"
-         ]
-        }
-       ],
-       "overlays": [
-        {
-         "type": "subject",
-         "beat": 0,
-         "text": "Odysseus tipped over",
-         "sources": [
-          "u025"
-         ]
-        },
-        {
-         "type": "stat",
-         "beat": 1,
-         "value": "Z direction",
-         "label": "residual fuel seen",
-         "sources": [
-          "u046"
-         ]
-        }
-       ],
-       "social": {
-        "caption": "NASA says lander is healthy. CEO Steve Altemus admits it actually tipped over after landing because of residual fuel in the tanks.",
-        "hashtags": [
-         "#MoonLanding",
-         "#Odysseus"
-        ],
-        "title_options": [
-         "It Tipped Over"
-        ]
-       }
-      }
-     ]
-    },
-    {
-     "id": "a2",
-     "title": "The Speed Drop",
-     "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using NEW numbers u006 and u007.",
-     "cuts": [
-      {
-       "target_s": 30,
-       "mode": "soundbite",
-       "beats": [
-        {
-         "type": "sot",
-         "role": "hook",
-         "units": [
-          "u006"
+          "u009"
          ]
         },
         {
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u007",
-          "u008"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u023",
-          "u024",
-          "u025"
-         ]
+          "u010",
+          "u011"
+         ],
+         "start_at": "our first-of-a-kind liquid oxygen"
         }
        ],
        "overlays": [
         {
          "type": "subject",
          "beat": 0,
-         "text": "Landing Speeds",
+         "text": "Odysseus' 600,000-mile trip",
          "sources": [
-          "u006"
+          "u009"
          ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "S0"
         },
         {
          "type": "stat",
          "beat": 1,
-         "value": "5,000 mph",
-         "label": "to 6 mph",
+         "value": "600,000 mi",
+         "label": "distance traveled",
          "sources": [
-          "u006"
+          "u009"
          ]
         }
        ],
        "social": {
-        "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+        "caption": "Odysseus flew two and a half times the distance to the Moon's surface. Its 3D-printed engine did the work.",
         "hashtags": [
-         "#SpaceX",
+         "#Odysseus",
+         "#IntuitiveMachines",
+         "#MoonLanding",
+         "#3DPrinting",
          "#NASA"
         ],
         "title_options": [
-         "Walking Speed"
+         "Odysseus flew 600,000 miles to land",
+         "The 3D-printed engine behind the landing",
+         "Two and a half times the distance"
         ]
        }
       }
@@ -543,16 +451,11 @@
    "cuts": [
     {
      "id": "a1-30",
-     "issues": [
-      {
-       "severity": "warn",
-       "kind": "fairness",
-       "beat": 1,
-       "quote": "We noticed in the Z direction, this direction, it is where we are seeing the tank, residual tank quantities so that is what tells us with certain,",
-       "problem": "The soundbite presents a fragmented observation about tank telemetry as definitive proof of orientation ('that is what tells us'), whereas the speaker's context clarifies this was used to 'clear up confusion' and achieve 'fairly certain' terms after analysis. The trim drops qualifying language that softens the claim into an absolute fact.",
-       "fix": "Retain the qualifier 'so that is what tells us we are fairly certain' or include the preceding context about clearing confusion to accurately reflect the speaker's level of certainty."
-      }
-     ]
+     "issues": []
+    },
+    {
+     "id": "a2-30",
+     "issues": []
     }
    ]
   }
@@ -562,25 +465,67 @@
    "cards": [
     {
      "id": "c1",
-     "says_more": true,
-     "what": "states 'NASA says' and names 'CEO Steve Altemus' which are not mentioned or attributed by the speaker"
+     "says_more": false,
+     "what": "The card matches the sentence: the team thought the lander was upright, and it tipped."
     },
     {
      "id": "c2",
      "says_more": false,
-     "what": ""
+     "what": "The card keeps the 'about' as '~' and the 600,000 miles figure matches."
     },
     {
      "id": "c3",
      "says_more": true,
-     "what": "'in minutes' limits the time frame, whereas the speaker describes a sequence of events (traveling 5000 mph -> catching foot -> tipping) without specifying the duration as 'minutes'"
+     "what": "'Its 3D-printed engine did the work' credits the engine with the travel, but the speaker attributes the distance to the trajectory and number of orbits and only says the engine burned six times."
     }
    ]
   }
  ],
  "_recorded": {
-  "planner_model": "ollama qwen3.5:9b",
-  "ingested": "2026-12-08T17:58:05",
-  "run_seconds": 114.7
+  "planner_model": "anthropic claude-sonnet-5-5",
+  "ingested": "2026-12-09T10:37:01",
+  "run_seconds": 119.0,
+  "usage": [
+   {
+    "task": "adjudicate",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 2985,
+    "output_tokens": 1439,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "plan",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 7746,
+    "output_tokens": 7353,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "plan",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 9045,
+    "output_tokens": 3218,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "review",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 2033,
+    "output_tokens": 846,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "cards",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 779,
+    "output_tokens": 881,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  ]
  }
 }

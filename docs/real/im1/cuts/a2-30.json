@@ -2,106 +2,141 @@
   "schema": "s2s-cut/1",
   "id": "a2-30",
   "angle": "a2",
-  "title": "The Speed Drop",
-  "why": "Highlights the extreme deceleration metrics (5,000 mph to 6 mph) that prove landing precision, using new numbers an interview line.",
+  "title": "600,000 miles to land",
+  "why": "The story gives a seven-day trip. Altemus adds that the lander flew about 600,000 miles, two and a half times the distance to the surface. He also says the new 3D-printed methane engine burned six times for over 20 minutes and reached TRL 9.",
   "target_s": 30,
   "mode": "soundbite",
   "format": "presenter",
-  "estimate_s": 28.8,
+  "estimate_s": 35.4,
   "beats": [
     {
       "type": "sot",
       "role": "hook",
       "units": [
-        "u006"
+        "u008"
       ],
-      "w0": 56,
-      "w1": 66,
-      "text": "We were traveling 25,000 miles per hour, and we came down,",
+      "w0": 102,
+      "w1": 114,
+      "text": "We traveled two and a half times the distance to the lunar surface.",
       "speaker": "S0",
-      "dur": 5.2,
-      "src_start": 23.663,
-      "hook_trimmed": true
+      "dur": 4.22,
+      "src_start": 44.283
+    },
+    {
+      "type": "sot",
+      "role": "context",
+      "units": [
+        "u009"
+      ],
+      "w0": 115,
+      "w1": 132,
+      "text": "That's about 600,000 miles due to the trajectory and the number of orbits that we have gone through.",
+      "speaker": "S0",
+      "dur": 7.0,
+      "src_start": 48.669
     },
     {
       "type": "sot",
       "role": "evidence",
       "units": [
-        "u007",
-        "u008"
+        "u010",
+        "u011"
       ],
-      "w0": 87,
-      "w1": 114,
-      "text": "That is walking speed, so that is kind of, just an interesting metric for you. We traveled two and a half times the distance to the lunar surface.",
+      "w0": 141,
+      "w1": 181,
+      "text": "our first-of-a-kind liquid oxygen, liquid methane additively manufactured 3d printed engine burned six times for a cumulative burn time of over 20 minutes, it is just incredible performing machine and we are proud to take that technology to TRL level 9.",
       "speaker": "S0",
-      "dur": 11.26,
-      "src_start": 37.239
-    },
-    {
-      "type": "sot",
-      "role": "payoff",
-      "units": [
-        "u023",
-        "u024",
-        "u025"
-      ],
-      "w0": 290,
-      "w1": 326,
-      "text": "We think, we came down with like I said, about six miles per hour this way. About two miles per hour this way. And caught a foot in the surface and the lander has tipped like this.",
-      "speaker": "S0",
-      "dur": 12.34,
-      "src_start": 120.693
+      "dur": 24.13,
+      "src_start": 59.298
     }
   ],
   "overlays": [
     {
       "type": "subject",
       "beat": 0,
-      "text": "Landing Speeds",
+      "text": "Odysseus' 600,000-mile trip",
       "sources": [
-        "u006"
+        "u009"
       ]
     },
     {
       "type": "lower_third",
       "beat": 0,
       "speaker": "S0",
-      "sources": [],
-      "auto": true
+      "sources": []
+    },
+    {
+      "type": "stat",
+      "beat": 1,
+      "value": "~600,000 mi",
+      "label": "distance traveled",
+      "sources": [
+        "u009"
+      ]
     }
   ],
   "social": {
-    "caption": "They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.",
+    "caption": "Odysseus flew two and a half times the distance to the Moon's surface. Its 3D-printed engine did the work.",
     "hashtags": [
-      "#SpaceX",
+      "#Odysseus",
+      "#IntuitiveMachines",
+      "#MoonLanding",
+      "#3DPrinting",
       "#NASA"
     ],
     "title_options": [
-      "Walking Speed"
+      "Odysseus flew 600,000 miles to land",
+      "The 3D-printed engine behind the landing",
+      "Two and a half times the distance"
     ],
     "cover_text": ""
   },
   "plan_notes": [
-    "cut a2-30 overlay 1: numbers ['5,000'] not found in cited sources ['u006'] (graphic dropped)"
+    "cut a2-30: stat '600,000 mi' -> '~600,000 mi': kept the speaker's qualifier (\"about 600,000\")"
   ],
   "editorial": {
     "status": "blocked",
     "issues": [
       {
         "severity": "block",
+        "kind": "fact",
+        "beat": 1,
+        "problem": "stat card \"~600,000 mi / distance traveled\" says 'distance', 'traveled', which the speaker did not say about this number; it counts something else (\"That's about 600,000 miles due to the\")",
+        "fix": "label the number with the speaker's own words for what it counts",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "captions",
+        "beat": 1,
+        "problem": "words the second transcript doesn't have: have",
+        "fix": "listen to the tape; add a captions.fixes entry if the caption is wrong",
+        "by": "rules"
+      },
+      {
+        "severity": "warn",
         "kind": "meaning",
-        "beat": 0,
-        "problem": "soundbite ends mid-sentence (speaker continues: \"and touched down at about 6 miles per\") and the next bite opens on 'That', which now points back at the wrong words",
-        "fix": "extend the bite through what the next bite refers to, or reorder",
+        "beat": 2,
+        "problem": "soundbite starts mid-sentence (after \"that, in performing that incredible deceleration,\")",
+        "fix": "check the bite still says what the speaker meant",
         "by": "rules"
       },
       {
         "severity": "warn",
         "kind": "fact",
         "beat": null,
-        "problem": "post caption numbers ['5,000'] aren't in the cut or the story: \"They slowed from 5,000 mph down to 6 mph in minutes. That's walking speed. Here is how they did it.\"",
-        "fix": "use the figures the speaker or the story gives",
+        "problem": "hashtags ['#3DPrinting'] name something neither the cut nor the story mentions",
+        "fix": "drop them, or list the outlet's own tags in brand.hashtags",
         "by": "rules"
+      },
+      {
+        "severity": "warn",
+        "kind": "fact",
+        "beat": null,
+        "problem": "the post caption \"Odysseus flew two and a half times the distance to the Moon's surface. Its 3D-printed engine did the work.\" may say more than the speaker did in this cut: 'Its 3D-printed engine did the work' credits the engine with the travel, but the speaker attributes the distance to the trajectory and number of orbits and only says the engine burned six times.",
+        "fix": "match the card to the speaker's words",
+        "by": "model",
+        "card": "Odysseus flew two and a half times the distance to the Moon's surface. Its 3D-printed engine did the work."
       }
     ],
     "approved": false,

@@ -1,0 +1,82 @@
+{
+  "schema": "edit-plan/1",
+  "cut": "a2-30",
+  "title": "Game day: no worries, and a teenage dream",
+  "aspect": "9x16",
+  "width": 1080,
+  "height": 1920,
+  "fps": "30/1",
+  "duration": 31.0,
+  "clips": [
+    {
+      "beat": 0,
+      "kind": "sot",
+      "record_in": 0.0,
+      "record_out": 5.566666666666666,
+      "source": "x59.mp4",
+      "source_in": 28.762,
+      "source_out": 34.329,
+      "audio": "source"
+    },
+    {
+      "beat": 1,
+      "kind": "sot",
+      "record_in": 5.566666666666666,
+      "record_out": 11.166666666666666,
+      "source": "x59.mp4",
+      "source_in": 2.042,
+      "source_out": 7.642,
+      "audio": "source"
+    },
+    {
+      "beat": 2,
+      "kind": "sot",
+      "record_in": 11.166666666666666,
+      "record_out": 18.3,
+      "source": "x59.mp4",
+      "source_in": 13.98,
+      "source_out": 21.113,
+      "audio": "source"
+    },
+    {
+      "beat": 3,
+      "kind": "sot",
+      "record_in": 18.3,
+      "record_out": 28.5,
+      "source": "x59.mp4",
+      "source_in": 57.524,
+      "source_out": 67.724,
+      "audio": "source"
+    }
+  ],
+  "graphics": [
+    {
+      "type": "subject",
+      "text": "X-59 first flight",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.5,
+      "t1": 3.3
+    },
+    {
+      "type": "end_card",
+      "text": "NASA's X-59 Completes First Flight, Prepares for More Flight Testing",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 28.5,
+      "t1": 31.0
+    },
+    {
+      "type": "badge",
+      "text": "Video: NASA",
+      "value": null,
+      "label": null,
+      "speaker": null,
+      "t0": 0.0,
+      "t1": 31.0
+    }
+  ],
+  "captions": "a2-30_9x16.srt"
+}

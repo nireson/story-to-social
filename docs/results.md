@@ -4,12 +4,32 @@ Every run I've timed, newest first, with what changed because of it. The README 
 Times are end to end on an M-series Mac that was shared with other jobs (four other repos were running model
 calls at the same time on 2026-12-08), so they swing a lot.
 
-## Real sources (NASA, public domain)
+## Claude on the real sources (2026-12-09)
+
+`--llm anthropic`, default model `claude-sonnet-5-5`, one live run per source, same inputs and configs as the
+qwen3.5:9b runs below. Credentials came from an `ant auth login` session (no API key). Tokens are the SDK's
+`response.usage` per call, in `examples/real/*/replay.json` under `_recorded.usage`. Cost at $2 per million input
+and $10 per million output tokens; no call reported cache reads or writes, and none fell back to another model.
+(A one-line connectivity check before the runs added a few dozen tokens, under $0.0001, not counted below.)
+
+| Source | Calls | Input / output tokens | Cost | Model time | Job time (with render) | What came out |
+| --- | --- | --- | --- | --- | --- | --- |
+| X-59 first flight | 5 | 18,033 / 6,953 | $0.1056 | 50 s | 69 s | 2 cuts, both ready with notes; a1 "People doubted it could be done", a2 "Game day: no worries, and a teenage dream". Plan took one repair round |
+| Artemis II Iceland | 5 | 19,153 / 11,158 | $0.1499 | 81 s | 104 s | 2 cuts, both ready with notes; a1 37.3 s, a2 plays the line the story quotes (noted). Name tag kept whole. One repair round |
+| IM-1 news conference | 5 | 22,588 / 13,737 | $0.1825 | 97 s | 119 s | a1 ready; a2 held (stat card "distance traveled" over 600,000 miles), left held. One repair round |
+| **Total** | 15 | 59,774 / 31,848 | **$0.4380** | | | 6 cuts, 1 held. Nothing edited by hand |
+
+The recorded replies replay offline in 10 to 25 s per job. Against qwen3.5:9b: Claude's plans validated after one
+repair round each and none was dropped; the 9B model's X-59 second angle and Iceland first angle were dropped for
+bad citations or unclear caption lines. Claude's weak spots are in
+[docs/real/README.md](real/README.md#notes-on-claudes-run-2026-12-09).
+
+## Real sources (NASA, public domain): qwen3.5:9b runs
 
 Inputs: NASA's video and NASA's own caption file, with NASA's published release or feature as the story. Video
 and caption URLs, story URLs and licences are in [SOURCES.md](../SOURCES.md). The job output (review page,
 plan, cuts, edit plans, captions, frames) is committed in [docs/real/](real/), together with the story-vs-cut
-pairs and the errors. All live runs used qwen3.5:9b through Ollama, with 30 s targets (`plan.targets` in each
+pairs and the errors. The live runs in this table used qwen3.5:9b through Ollama, with 30 s targets (`plan.targets` in each
 `examples/real/<source>/config.yaml`).
 
 | Date | Source (kind) | Runs, time each | What came out | What the tool got wrong, and what was done |

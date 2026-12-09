@@ -1,97 +1,97 @@
 {
- "_about": "Model replies recorded from a live run of job real-iceland (llm_log/). Replaying them with the same inputs and config gives the same plan and review without a model.",
+ "_about": "Replies recorded from a live run of claude-sonnet-5-5 on 2026-12-09 (--llm anthropic). Replaying them with the same inputs and config gives the same plan and review without a model or a key.",
  "adjudicate": [
   {
    "units": [
     {
      "id": "u005",
      "in_story": "yes",
-     "story_ref": "s008",
-     "what_is_new": null
+     "story_ref": "s007",
+     "what_is_new": "Story covers Iceland's lunar-relevant geology (volcanism, basalts, breccias); excerpt adds nothing material."
     },
     {
      "id": "u007",
      "in_story": "yes",
      "story_ref": "s009",
-     "what_is_new": null
+     "what_is_new": ""
     },
     {
      "id": "u008",
      "in_story": "yes",
-     "story_ref": "s017",
-     "what_is_new": null
+     "story_ref": "s007",
+     "what_is_new": "Story says Apollo astronauts found Iceland lunar-like, which is the reason for training there; no new detail."
     },
     {
      "id": "u009",
      "in_story": "partly",
-     "story_ref": "s010",
-     "what_is_new": "Adds feeling of navigating/spacewalk context"
+     "story_ref": "s005",
+     "what_is_new": "Story says Iceland is a lunar stand-in for training; excerpt adds learning lunar surface processes and what it feels like."
     },
     {
      "id": "u010",
-     "in_story": "yes",
+     "in_story": "partly",
      "story_ref": "s018",
-     "what_is_new": null
+     "what_is_new": "Story mentions navigation and expeditionary skills but not practicing navigation and EVA/spacewalk on the lunar surface."
     },
     {
      "id": "u013",
-     "in_story": "no",
-     "story_ref": null,
-     "what_is_new": "Fragment describing site centering not in story"
+     "in_story": "partly",
+     "story_ref": "s018",
+     "what_is_new": "Scoping out all field sites and training objectives; the story only mentions identifying sites for future crew training."
     },
     {
      "id": "u014",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "Fragment about describing features not fully captured"
+     "what_is_new": "Fragmentary comment about the center of the science site; not in the story."
     },
     {
      "id": "u017",
-     "in_story": "partly",
-     "story_ref": "s029",
-     "what_is_new": "Adds specific rock forms analogy detail"
+     "in_story": "yes",
+     "story_ref": "s011",
+     "what_is_new": "Iceland has a variety of rock forms analogous to lunar samples; the story covers basalts and breccias."
     },
     {
      "id": "u018",
-     "in_story": "yes",
+     "in_story": "partly",
      "story_ref": "s005",
-     "what_is_new": null
+     "what_is_new": "Iceland as a special place for geology training; the story says it's a stand-in but lacks this sentiment."
     },
     {
      "id": "u020",
      "in_story": "no",
      "story_ref": null,
-     "what_is_new": "General statement not in story"
+     "what_is_new": "General remark that the moon is an amazing place."
     },
     {
      "id": "u022",
-     "in_story": "partly",
-     "story_ref": "s024",
-     "what_is_new": "Adds 'national posture' and specific emotion"
+     "in_story": "no",
+     "story_ref": null,
+     "what_is_new": "Speaker is most excited about science, citing inspiration, national posture and science as motivations."
     },
     {
      "id": "u024",
      "in_story": "yes",
-     "story_ref": "s024",
-     "what_is_new": null
+     "story_ref": "s025",
+     "what_is_new": "Trained astronauts making observations on the surface; story has the same idea with the quote about field geology."
     },
     {
      "id": "u026",
-     "in_story": "no",
-     "story_ref": null,
-     "what_is_new": "Adds 'softball sized' comparison missing from story"
+     "in_story": "partly",
+     "story_ref": "s005",
+     "what_is_new": "Iceland is a fantastic place to train geology; also a field aside about softball-sized rocks not in story."
     },
     {
      "id": "u027",
      "in_story": "yes",
      "story_ref": "s018",
-     "what_is_new": null
+     "what_is_new": ""
     },
     {
      "id": "u028",
      "in_story": "yes",
      "story_ref": "s018",
-     "what_is_new": null
+     "what_is_new": "Adds camping in the Icelandic highlands as a detail."
     }
    ]
   }
@@ -101,83 +101,8 @@
    "angles": [
     {
      "id": "a1",
-     "title": "The Twist: It's About the South Pole",
-     "why": "This angle pivots from general lunar resemblance (COV) to the specific NEW objective: preparing for the south pole, a detail largely missing from the broad story. It adds the feeling of 'identity' and scale to the context.",
-     "cuts": [
-      {
-       "target_s": 30,
-       "mode": "soundbite",
-       "beats": [
-        {
-         "type": "sot",
-         "role": "hook",
-         "units": [
-          "u002"
-         ],
-         "start_at": "visit the lunar south pole.",
-         "end_at": "lunar south pole."
-        },
-        {
-         "type": "sot",
-         "role": "context",
-         "units": [
-          "u001",
-          "u005"
-         ],
-         "start_at": "It's a great place",
-         "end_at": "lunar surface."
-        },
-        {
-         "type": "sot",
-         "role": "evidence",
-         "units": [
-          "u003",
-          "u006"
-         ],
-         "start_at": "We'll make observations",
-         "end_at": "sense of identity."
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u008",
-          "u009"
-         ],
-         "start_at": "There's a reason Apollo",
-         "end_at": "now."
-        }
-       ],
-       "overlays": [
-        {
-         "type": "subject",
-         "beat": 0,
-         "text": "Artemis II South Pole Prep",
-         "sources": [
-          "u002"
-         ]
-        }
-       ],
-       "social": {
-        "caption": "Why Iceland? It’s a stand-in for the lunar south pole. #Artemis",
-        "hashtags": [
-         "#Artemis",
-         "#Space",
-         "#Science"
-        ],
-        "title_options": [
-         "South Pole Prep",
-         "Why Iceland?",
-         "Lunar Analog"
-        ]
-       }
-      }
-     ]
-    },
-    {
-     "id": "a2",
-     "title": "The Science Mission",
-     "why": "This angle focuses on the NEW aspect of 'science questions' and specific rock forms, distinguishing itself from the story's general mention of 'transformational science'. It uses the unique comparison of rock sizes.",
+     "title": "Volcanoes that formed not long ago",
+     "why": "The published story covers Iceland's basalts and breccias but not what the crew will do with them. The speaker says Artemis astronauts will make observations from orbit and help answer a new set of science questions (u003). She also says Iceland shows volcanic features created not long ago, with a complex volcanic history and different kinds of volcanic products (u014, u015, u016).",
      "cuts": [
       {
        "target_s": 30,
@@ -188,71 +113,134 @@
          "role": "hook",
          "units": [
           "u003"
-         ],
-         "start_at": "science questions that we hope",
-         "end_at": "hope that Artemis astronauts"
-        },
-        {
-         "type": "sot",
-         "role": "context",
-         "units": [
-          "u021",
-          "u026"
-         ],
-         "start_at": "three big pillars of why",
-         "end_at": "fantastic place here in Iceland"
+         ]
         },
         {
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u015",
-          "u026"
+          "u014",
+          "u015"
          ],
-         "start_at": "to look at different kinds",
-         "end_at": "softball sized like"
+         "start_at": "Here we see in real"
+        },
+        {
+         "type": "sot",
+         "role": "evidence",
+         "units": [
+          "u016"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "button",
+         "units": [
+          "u018"
+         ]
+        }
+       ],
+       "overlays": [
+        {
+         "type": "subject",
+         "beat": 0,
+         "text": "Artemis II geology training",
+         "sources": [
+          "s000"
+         ]
+        },
+        {
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "S0"
+        }
+       ],
+       "social": {
+        "caption": "Artemis astronauts will help answer new Moon science questions. Their training ground in Iceland shows volcanic features made not long ago.",
+        "hashtags": [
+         "#Artemis",
+         "#NASA",
+         "#Iceland",
+         "#Moon",
+         "#Geology"
+        ],
+        "title_options": [
+         "Why NASA trains Artemis astronauts in Iceland",
+         "Iceland's young volcanoes and the Moon",
+         "Artemis II's new science questions"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "title": "Three pillars behind the Moon return",
+     "why": "The story covers the training but not why NASA is going back. The speaker names three pillars (u021), says science is the one she is most excited about (u022), and ends on why Iceland is a fantastic place to train geology (u026). The longer quote about transformational science (u023, u024) is already in the story and is used only as the payoff.",
+     "cuts": [
+      {
+       "target_s": 30,
+       "mode": "soundbite",
+       "beats": [
+        {
+         "type": "sot",
+         "role": "hook",
+         "units": [
+          "u021"
+         ],
+         "start_at": "there are three big pillars"
+        },
+        {
+         "type": "sot",
+         "role": "context",
+         "units": [
+          "u022"
+         ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u022",
+          "u023",
           "u024"
+         ]
+        },
+        {
+         "type": "sot",
+         "role": "button",
+         "units": [
+          "u026"
          ],
-         "start_at": "be able to describe them",
-         "end_at": "perspective."
+         "start_at": "It’s a fantastic place here"
         }
        ],
        "overlays": [
         {
          "type": "subject",
          "beat": 0,
-         "text": "Field Geology Training",
+         "text": "Why NASA is going back",
          "sources": [
           "u021"
          ]
         },
         {
-         "type": "stat",
-         "beat": 1,
-         "value": "10 meters",
-         "label": "deep features",
-         "sources": [
-          "u025"
-         ]
+         "type": "lower_third",
+         "beat": 0,
+         "speaker": "S0"
         }
        ],
        "social": {
-        "caption": "Testing the science of the south pole. #MoonMission",
+        "caption": "Three pillars for returning to the Moon: inspiration, national posture and science. A geology trainer explains which one excites her most.",
         "hashtags": [
          "#Artemis",
-         "#Geology",
-         "#Science"
+         "#NASA",
+         "#Moon",
+         "#Science",
+         "#Geology"
         ],
         "title_options": [
-         "Field Geology",
-         "Rock Samples",
-         "Science Goals"
+         "Three reasons NASA is going back to the Moon",
+         "The pillar a NASA trainer is most excited about",
+         "Why Artemis is about science"
         ]
        }
       }
@@ -264,8 +252,8 @@
    "angles": [
     {
      "id": "a1",
-     "title": "The South Pole Target",
-     "why": "Pivots from general lunar resemblance to the specific NEW objective: preparing for the south pole, adding a sense of 'identity' and scale missing from the story.",
+     "title": "What the crew will do with Iceland's rocks",
+     "why": "The published story covers Iceland's basalts and breccias but not the science the crew will do beyond training. The speaker says Artemis astronauts will make observations from orbit and help answer a new set of science questions (u003). She adds that the site teaches what it takes to navigate and do a spacewalk on the lunar surface (u010), and that it offers different kinds of volcanic products to study (u016).",
      "cuts": [
       {
        "target_s": 30,
@@ -275,38 +263,30 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u009"
-         ],
-         "start_at": "",
-         "end_at": ""
+          "u003"
+         ]
         },
         {
          "type": "sot",
          "role": "context",
          "units": [
-          "u001"
+          "u009",
+          "u010"
          ]
         },
         {
          "type": "sot",
          "role": "evidence",
          "units": [
-          "u005"
+          "u016",
+          "u017"
          ]
         },
         {
          "type": "sot",
-         "role": "context",
+         "role": "button",
          "units": [
-          "u003"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u006",
-          "u008"
+          "u018"
          ]
         }
        ],
@@ -314,23 +294,25 @@
         {
          "type": "subject",
          "beat": 0,
-         "text": "Artemis II South Pole Prep",
+         "text": "Artemis II Iceland training",
          "sources": [
-          "u002"
+          "s000"
          ]
         }
        ],
        "social": {
-        "caption": "Why Iceland? It’s a stand-in for the lunar south pole. #Artemis",
+        "caption": "Artemis astronauts will help answer new Moon science questions. Iceland is where they practice for it.",
         "hashtags": [
          "#Artemis",
-         "#Space",
-         "#Science"
+         "#NASA",
+         "#Iceland",
+         "#Moon",
+         "#Geology"
         ],
         "title_options": [
-         "South Pole Prep",
-         "Why Iceland?",
-         "Lunar Analog"
+         "Why NASA trains Artemis astronauts in Iceland",
+         "Artemis II's new science questions",
+         "Iceland's volcanic rocks and the Moon"
         ]
        }
       }
@@ -338,8 +320,8 @@
     },
     {
      "id": "a2",
-     "title": "The Science Mission",
-     "why": "Focuses on the NEW aspect of 'science questions' and specific rock forms, distinguishing itself from the story's general mention of 'transformational science'. It uses the unique comparison of rock sizes.",
+     "title": "Three pillars behind the Moon return",
+     "why": "The story covers the training but not why NASA is going back. The speaker names three pillars (u021) and says science is the one she is most excited about (u022). The transformational science quote (u023, u024) is already in the story, so it is used only as the payoff.",
      "cuts": [
       {
        "target_s": 30,
@@ -349,114 +331,23 @@
          "type": "sot",
          "role": "hook",
          "units": [
-          "u003"
-         ],
-         "start_at": "",
-         "end_at": ""
-        },
-        {
-         "type": "sot",
-         "role": "context",
-         "units": [
+          "u020",
           "u021"
          ]
         },
         {
          "type": "sot",
-         "role": "evidence",
-         "units": [
-          "u026"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
+         "role": "context",
          "units": [
           "u022"
          ]
-        }
-       ],
-       "overlays": [
-        {
-         "type": "subject",
-         "beat": 0,
-         "text": "Field Geology Training",
-         "sources": [
-          "u021"
-         ]
-        },
-        {
-         "type": "stat",
-         "beat": 1,
-         "value": "10 meters",
-         "label": "deep features",
-         "sources": [
-          "u025"
-         ]
-        }
-       ],
-       "social": {
-        "caption": "Testing the science of the south pole. #MoonMission",
-        "hashtags": [
-         "#Artemis",
-         "#Geology",
-         "#Science"
-        ],
-        "title_options": [
-         "Field Geology",
-         "Rock Samples",
-         "Science Goals"
-        ]
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "angles": [
-    {
-     "id": "a1",
-     "title": "The South Pole Target",
-     "why": "Pivots from general lunar resemblance to the specific NEW objective: preparing for the south pole, adding a sense of 'identity' and scale missing from the story.",
-     "cuts": [
-      {
-       "target_s": 30,
-       "mode": "soundbite",
-       "beats": [
-        {
-         "type": "sot",
-         "role": "hook",
-         "units": [
-          "u009"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "context",
-         "units": [
-          "u001"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "evidence",
-         "units": [
-          "u005"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "context",
-         "units": [
-          "u003"
-         ]
         },
         {
          "type": "sot",
          "role": "payoff",
          "units": [
-          "u006"
+          "u023",
+          "u024"
          ]
         }
        ],
@@ -464,87 +355,25 @@
         {
          "type": "subject",
          "beat": 0,
-         "text": "Artemis II South Pole Prep",
-         "sources": [
-          "u002"
-         ]
-        }
-       ],
-       "social": {
-        "caption": "Why Iceland? It’s a stand-in for the lunar south pole. #Artemis",
-        "hashtags": [
-         "#Artemis",
-         "#Space",
-         "#Science"
-        ],
-        "title_options": [
-         "South Pole Prep",
-         "Why Iceland?",
-         "Lunar Analog"
-        ]
-       }
-      }
-     ]
-    },
-    {
-     "id": "a2",
-     "title": "The Science Mission",
-     "why": "Focuses on the NEW aspect of 'science questions' and specific rock forms, distinguishing itself from the story's general mention of 'transformational science'. It uses the unique comparison of rock sizes.",
-     "cuts": [
-      {
-       "target_s": 30,
-       "mode": "soundbite",
-       "beats": [
-        {
-         "type": "sot",
-         "role": "hook",
-         "units": [
-          "u003"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "context",
-         "units": [
-          "u021"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "evidence",
-         "units": [
-          "u026"
-         ]
-        },
-        {
-         "type": "sot",
-         "role": "payoff",
-         "units": [
-          "u022"
-         ]
-        }
-       ],
-       "overlays": [
-        {
-         "type": "subject",
-         "beat": 0,
-         "text": "Field Geology Training",
+         "text": "Why NASA is going back",
          "sources": [
           "u021"
          ]
         }
        ],
        "social": {
-        "caption": "Testing the science of the south pole. #MoonMission",
+        "caption": "Three pillars for returning to the Moon: inspiration, national posture and science. A NASA geology trainer explains which one excites her most.",
         "hashtags": [
          "#Artemis",
-         "#Geology",
-         "#Science"
+         "#NASA",
+         "#Moon",
+         "#Science",
+         "#Geology"
         ],
         "title_options": [
-         "Field Geology",
-         "Rock Samples",
-         "Science Goals"
+         "Three reasons NASA is going back to the Moon",
+         "The pillar a NASA trainer is most excited about",
+         "Why Artemis is about science"
         ]
        }
       }
@@ -573,19 +402,61 @@
     {
      "id": "c1",
      "says_more": true,
-     "what": "The card states 'It's a stand-in' as a fact, whereas the speaker only said 'Iceland is a really wonderful place' and that features are 'geologically relevant,' without explicitly defining Iceland as a 'stand-in'."
+     "what": "The speaker only 'hopes' Artemis astronauts will help answer the science questions, but the card states it as a certain 'will help'."
     },
     {
      "id": "c2",
-     "says_more": true,
-     "what": "The card presents 'Testing the science of the south pole' as a current action or primary topic, while the speaker describes it as one of 'three big pillars... why we are going back' (a future plan) and notes they will make observations from orbit using Iceland."
+     "says_more": false,
+     "what": "The three pillars and science as the one she is most excited about both match the sentence."
     }
    ]
   }
  ],
  "_recorded": {
-  "planner_model": "ollama qwen3.5:9b",
-  "ingested": "2026-12-08T17:52:13",
-  "run_seconds": 138.1
+  "planner_model": "anthropic claude-sonnet-5-5",
+  "ingested": "2026-12-09T10:35:17",
+  "run_seconds": 103.4,
+  "usage": [
+   {
+    "task": "adjudicate",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 2555,
+    "output_tokens": 907,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "plan",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 6168,
+    "output_tokens": 3918,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "plan",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 7559,
+    "output_tokens": 5187,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "review",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 2114,
+    "output_tokens": 507,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   {
+    "task": "cards",
+    "model": "claude-sonnet-5-5",
+    "input_tokens": 757,
+    "output_tokens": 639,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  ]
  }
 }
